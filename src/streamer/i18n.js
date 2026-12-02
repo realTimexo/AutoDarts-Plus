@@ -1,0 +1,88 @@
+// Editor translations (en / de / nl). Missing keys fall back to English, then to the key.
+const en = {
+  title: 'Overlay Editor', streamerTools: 'Streamer Tools', elements: 'ELEMENTS', add: 'Add element', properties: 'PROPERTIES',
+  noSelection: 'Select an element on the canvas or in the list to edit its properties.',
+  saved: 'Saved', saving: 'Saving…', undo: 'Undo', redo: 'Redo', reset: 'Reset layout', resetConfirm: 'Reset the overlay to the default layout? Your current layout will be lost.',
+  overlayUrl: 'OVERLAY URL', copy: 'Copy', copied: 'Copied!', urlHelp: 'In OBS: Sources → + → Browser → paste this URL. Width 1920, Height 1080. Keep this editor window open (it can be minimised) while streaming – it sends your live match to OBS.',
+  newRoom: 'New code', newRoomConfirm: 'Create a new overlay code? The old URL will stop working and you must paste the new one into OBS.',
+  baseUrl: 'Overlay page address', baseUrlHelp: 'Where overlay/index.html is hosted (GitHub Pages of your repo).',
+  conn: 'OBS connection', connStarting: 'Starting…', connReady: 'Ready – waiting for OBS', connOk: '{n} OBS source(s) connected', connErr: 'Connection problem – retrying…', connTaken: 'This overlay code is already used by another editor window. Close it first.',
+  preview: 'PREVIEW', demo: 'Demo data', live: 'Live match', liveNone: 'No live match detected – open a match on autodarts in your browser.', liveOk: 'Live data from your running match.',
+  snap: 'Snap', frames: 'Show frames', canvasInfo: 'Canvas 1920 × 1080 (transparent in OBS)',
+  duplicate: 'Duplicate', delete: 'Delete', show: 'Show / hide', up: 'Move up', down: 'Move down',
+  name: 'Name', x: 'X', y: 'Y', w: 'Width', h: 'Height', visible: 'Visible', position: 'Position & size', appearance: 'Appearance', content: 'Content',
+  tokensHelp: 'Placeholders: {tokens}', chooseImage: 'Choose image…', clearImage: 'Remove image', imageTooBig: 'Image is too large (max 1.5 MB).', imageUrl: 'Image URL (https://…)',
+  language: 'Language', export: 'Export', import: 'Import', importFail: 'This file is not a valid overlay layout.',
+  'type.playerCard': 'Player card', 'type.gameBar': 'Game bar', 'type.dartboard': 'Dartboard', 'type.visit': 'Current darts', 'type.text': 'Text', 'type.image': 'Image', 'type.box': 'Box',
+  'p.seat': 'Player', 'p.layout': 'Layout', 'p.showAvatar': 'Avatar', 'p.showName': 'Name', 'p.showScore': 'Remaining score', 'p.showLegs': 'Legs', 'p.showSets': 'Sets', 'p.showDarts': 'Thrown darts', 'p.showLastScore': 'Last / current visit', 'p.showAverage': 'Average', 'p.showFirst9': 'First 9 average', 'p.showCheckout': 'Checkout %', 'p.showThrowing': 'Highlight thrower',
+  'p.bgColor': 'Background', 'p.bgOpacity': 'Background opacity', 'p.textColor': 'Text colour', 'p.accentColor': 'Accent colour', 'p.activeColor': 'Active border', 'p.radius': 'Corner radius', 'p.fontSize': 'Font size', 'p.font': 'Font', 'p.showWhen': 'Show',
+  'p.showGame': 'Game name', 'p.showLeg': 'Current leg', 'p.showSet': 'Current set', 'p.showFirstTo': 'First to …',
+  'p.theme': 'Theme', 'p.showNumbers': 'Numbers', 'p.showBackground': 'Background disc', 'p.markerColor': 'Dart colour', 'p.markerSize': 'Dart size',
+  'p.showTotal': 'Visit total', 'p.text': 'Text', 'p.color': 'Colour', 'p.weight': 'Weight', 'p.align': 'Align', 'p.uppercase': 'UPPERCASE', 'p.shadow': 'Shadow',
+  'p.src': 'Image', 'p.fit': 'Fit', 'p.opacity': 'Opacity', 'p.borderWidth': 'Border width', 'p.borderColor': 'Border colour',
+  'o.1': 'Player 1', 'o.2': 'Player 2', 'o.3': 'Player 3', 'o.4': 'Player 4', 'o.card': 'Card', 'o.row': 'Row', 'o.always': 'Always', 'o.inMatch': 'Only during a match',
+  'o.classic': 'Classic', 'o.dark': 'Dark', 'o.neon': 'Neon', 'o.left': 'Left', 'o.center': 'Center', 'o.right': 'Right', 'o.contain': 'Contain', 'o.cover': 'Cover', 'o.fill': 'Stretch',
+  'o.400': 'Regular', 'o.600': 'Semi-bold', 'o.700': 'Bold', 'o.800': 'Extra bold', 'o.900': 'Black',
+  'o.inter': 'System', 'o.impact': 'Impact', 'o.rounded': 'Rounded', 'o.mono': 'Monospace', 'o.serif': 'Serif',
+};
+const de = {
+  title: 'Overlay-Editor', streamerTools: 'Streamer-Tools', elements: 'ELEMENTE', add: 'Element hinzufügen', properties: 'EIGENSCHAFTEN',
+  noSelection: 'Wähle ein Element auf der Fläche oder in der Liste, um seine Eigenschaften zu bearbeiten.',
+  saved: 'Gespeichert', saving: 'Speichert…', undo: 'Rückgängig', redo: 'Wiederholen', reset: 'Layout zurücksetzen', resetConfirm: 'Overlay auf das Standard-Layout zurücksetzen? Dein aktuelles Layout geht verloren.',
+  overlayUrl: 'OVERLAY-URL', copy: 'Kopieren', copied: 'Kopiert!', urlHelp: 'In OBS: Quellen → + → Browser → diese URL einfügen. Breite 1920, Höhe 1080. Lass dieses Editor-Fenster beim Streamen geöffnet (darf minimiert sein) – es sendet dein Live-Match an OBS.',
+  newRoom: 'Neuer Code', newRoomConfirm: 'Neuen Overlay-Code erstellen? Die alte URL funktioniert dann nicht mehr und du musst die neue in OBS einfügen.',
+  baseUrl: 'Adresse der Overlay-Seite', baseUrlHelp: 'Wo overlay/index.html gehostet ist (GitHub Pages deines Repos).',
+  conn: 'OBS-Verbindung', connStarting: 'Startet…', connReady: 'Bereit – warte auf OBS', connOk: '{n} OBS-Quelle(n) verbunden', connErr: 'Verbindungsproblem – neuer Versuch…', connTaken: 'Dieser Overlay-Code wird schon von einem anderen Editor-Fenster benutzt. Schließe es zuerst.',
+  preview: 'VORSCHAU', demo: 'Demo-Daten', live: 'Live-Match', liveNone: 'Kein Live-Match erkannt – öffne ein Match auf Autodarts in deinem Browser.', liveOk: 'Live-Daten aus deinem laufenden Match.',
+  snap: 'Einrasten', frames: 'Rahmen zeigen', canvasInfo: 'Fläche 1920 × 1080 (in OBS transparent)',
+  duplicate: 'Duplizieren', delete: 'Löschen', show: 'Ein-/Ausblenden', up: 'Nach oben', down: 'Nach unten',
+  name: 'Name', x: 'X', y: 'Y', w: 'Breite', h: 'Höhe', visible: 'Sichtbar', position: 'Position & Größe', appearance: 'Aussehen', content: 'Inhalt',
+  tokensHelp: 'Platzhalter: {tokens}', chooseImage: 'Bild wählen…', clearImage: 'Bild entfernen', imageTooBig: 'Bild ist zu groß (max. 1,5 MB).', imageUrl: 'Bild-URL (https://…)',
+  language: 'Sprache', export: 'Exportieren', import: 'Importieren', importFail: 'Diese Datei ist kein gültiges Overlay-Layout.',
+  'type.playerCard': 'Spielerkarte', 'type.gameBar': 'Spiel-Leiste', 'type.dartboard': 'Dartboard', 'type.visit': 'Aktuelle Darts', 'type.text': 'Text', 'type.image': 'Bild', 'type.box': 'Box',
+  'p.seat': 'Spieler', 'p.layout': 'Layout', 'p.showAvatar': 'Avatar', 'p.showName': 'Name', 'p.showScore': 'Restpunkte', 'p.showLegs': 'Legs', 'p.showSets': 'Sets', 'p.showDarts': 'Geworfene Darts', 'p.showLastScore': 'Letzter / aktueller Aufnahme', 'p.showAverage': 'Average', 'p.showFirst9': 'First-9-Average', 'p.showCheckout': 'Checkout-Quote', 'p.showThrowing': 'Werfenden hervorheben',
+  'p.bgColor': 'Hintergrund', 'p.bgOpacity': 'Hintergrund-Deckkraft', 'p.textColor': 'Textfarbe', 'p.accentColor': 'Akzentfarbe', 'p.activeColor': 'Aktiver Rand', 'p.radius': 'Eckenradius', 'p.fontSize': 'Schriftgröße', 'p.font': 'Schriftart', 'p.showWhen': 'Anzeigen',
+  'p.showGame': 'Spielname', 'p.showLeg': 'Aktuelles Leg', 'p.showSet': 'Aktuelles Set', 'p.showFirstTo': 'First to …',
+  'p.theme': 'Design', 'p.showNumbers': 'Zahlen', 'p.showBackground': 'Hintergrundscheibe', 'p.markerColor': 'Dart-Farbe', 'p.markerSize': 'Dart-Größe',
+  'p.showTotal': 'Summe der Aufnahme', 'p.text': 'Text', 'p.color': 'Farbe', 'p.weight': 'Stärke', 'p.align': 'Ausrichtung', 'p.uppercase': 'GROSSBUCHSTABEN', 'p.shadow': 'Schatten',
+  'p.src': 'Bild', 'p.fit': 'Anpassung', 'p.opacity': 'Deckkraft', 'p.borderWidth': 'Randbreite', 'p.borderColor': 'Randfarbe',
+  'o.1': 'Spieler 1', 'o.2': 'Spieler 2', 'o.3': 'Spieler 3', 'o.4': 'Spieler 4', 'o.card': 'Karte', 'o.row': 'Zeile', 'o.always': 'Immer', 'o.inMatch': 'Nur während eines Matches',
+  'o.classic': 'Klassisch', 'o.dark': 'Dunkel', 'o.neon': 'Neon', 'o.left': 'Links', 'o.center': 'Mitte', 'o.right': 'Rechts', 'o.contain': 'Einpassen', 'o.cover': 'Füllen', 'o.fill': 'Strecken',
+  'o.400': 'Normal', 'o.600': 'Halbfett', 'o.700': 'Fett', 'o.800': 'Extrafett', 'o.900': 'Schwarz',
+  'o.inter': 'System', 'o.impact': 'Impact', 'o.rounded': 'Rund', 'o.mono': 'Monospace', 'o.serif': 'Serif',
+};
+const nl = {
+  title: 'Overlay-editor', streamerTools: 'Streamer-tools', elements: 'ELEMENTEN', add: 'Element toevoegen', properties: 'EIGENSCHAPPEN',
+  noSelection: 'Kies een element op het canvas of in de lijst om de eigenschappen te bewerken.',
+  saved: 'Opgeslagen', saving: 'Opslaan…', undo: 'Ongedaan maken', redo: 'Opnieuw', reset: 'Layout resetten', resetConfirm: 'Overlay terugzetten naar de standaardlayout? Je huidige layout gaat verloren.',
+  overlayUrl: 'OVERLAY-URL', copy: 'Kopiëren', copied: 'Gekopieerd!', urlHelp: 'In OBS: Bronnen → + → Browser → plak deze URL. Breedte 1920, hoogte 1080. Laat dit editorvenster open tijdens het streamen (mag geminimaliseerd zijn) – het stuurt je live wedstrijd naar OBS.',
+  newRoom: 'Nieuwe code', newRoomConfirm: 'Nieuwe overlaycode maken? De oude URL werkt dan niet meer en je moet de nieuwe in OBS plakken.',
+  baseUrl: 'Adres van de overlaypagina', baseUrlHelp: 'Waar overlay/index.html wordt gehost (GitHub Pages van je repo).',
+  conn: 'OBS-verbinding', connStarting: 'Starten…', connReady: 'Klaar – wacht op OBS', connOk: '{n} OBS-bron(nen) verbonden', connErr: 'Verbindingsprobleem – opnieuw proberen…', connTaken: 'Deze overlaycode wordt al door een ander editorvenster gebruikt. Sluit dat eerst.',
+  preview: 'VOORBEELD', demo: 'Demodata', live: 'Live wedstrijd', liveNone: 'Geen live wedstrijd gevonden – open een wedstrijd op Autodarts in je browser.', liveOk: 'Live data van je lopende wedstrijd.',
+  snap: 'Uitlijnen', frames: 'Kaders tonen', canvasInfo: 'Canvas 1920 × 1080 (transparant in OBS)',
+  duplicate: 'Dupliceren', delete: 'Verwijderen', show: 'Tonen / verbergen', up: 'Omhoog', down: 'Omlaag',
+  name: 'Naam', x: 'X', y: 'Y', w: 'Breedte', h: 'Hoogte', visible: 'Zichtbaar', position: 'Positie & grootte', appearance: 'Uiterlijk', content: 'Inhoud',
+  tokensHelp: 'Plaatshouders: {tokens}', chooseImage: 'Afbeelding kiezen…', clearImage: 'Afbeelding verwijderen', imageTooBig: 'Afbeelding is te groot (max. 1,5 MB).', imageUrl: 'Afbeeldings-URL (https://…)',
+  language: 'Taal', export: 'Exporteren', import: 'Importeren', importFail: 'Dit bestand is geen geldige overlay-layout.',
+  'type.playerCard': 'Spelerkaart', 'type.gameBar': 'Spelbalk', 'type.dartboard': 'Dartbord', 'type.visit': 'Huidige darts', 'type.text': 'Tekst', 'type.image': 'Afbeelding', 'type.box': 'Vak',
+  'p.seat': 'Speler', 'p.layout': 'Layout', 'p.showAvatar': 'Avatar', 'p.showName': 'Naam', 'p.showScore': 'Resterende score', 'p.showLegs': 'Legs', 'p.showSets': 'Sets', 'p.showDarts': 'Gegooide darts', 'p.showLastScore': 'Laatste / huidige beurt', 'p.showAverage': 'Gemiddelde', 'p.showFirst9': 'First-9-gemiddelde', 'p.showCheckout': 'Checkout %', 'p.showThrowing': 'Werper markeren',
+  'p.bgColor': 'Achtergrond', 'p.bgOpacity': 'Achtergrond-dekking', 'p.textColor': 'Tekstkleur', 'p.accentColor': 'Accentkleur', 'p.activeColor': 'Actieve rand', 'p.radius': 'Hoekradius', 'p.fontSize': 'Lettergrootte', 'p.font': 'Lettertype', 'p.showWhen': 'Tonen',
+  'p.showGame': 'Spelnaam', 'p.showLeg': 'Huidige leg', 'p.showSet': 'Huidige set', 'p.showFirstTo': 'First to …',
+  'p.theme': 'Thema', 'p.showNumbers': 'Cijfers', 'p.showBackground': 'Achtergrondschijf', 'p.markerColor': 'Dartkleur', 'p.markerSize': 'Dartgrootte',
+  'p.showTotal': 'Totaal van de beurt', 'p.text': 'Tekst', 'p.color': 'Kleur', 'p.weight': 'Dikte', 'p.align': 'Uitlijning', 'p.uppercase': 'HOOFDLETTERS', 'p.shadow': 'Schaduw',
+  'p.src': 'Afbeelding', 'p.fit': 'Aanpassing', 'p.opacity': 'Dekking', 'p.borderWidth': 'Randbreedte', 'p.borderColor': 'Randkleur',
+  'o.1': 'Speler 1', 'o.2': 'Speler 2', 'o.3': 'Speler 3', 'o.4': 'Speler 4', 'o.card': 'Kaart', 'o.row': 'Rij', 'o.always': 'Altijd', 'o.inMatch': 'Alleen tijdens een wedstrijd',
+  'o.classic': 'Klassiek', 'o.dark': 'Donker', 'o.neon': 'Neon', 'o.left': 'Links', 'o.center': 'Midden', 'o.right': 'Rechts', 'o.contain': 'Passen', 'o.cover': 'Vullen', 'o.fill': 'Uitrekken',
+  'o.400': 'Normaal', 'o.600': 'Halfvet', 'o.700': 'Vet', 'o.800': 'Extra vet', 'o.900': 'Zwart',
+  'o.inter': 'Systeem', 'o.impact': 'Impact', 'o.rounded': 'Rond', 'o.mono': 'Monospace', 'o.serif': 'Serif',
+};
+export const LANGS = { en, de, nl };
+export function makeT(lang) {
+  const d = LANGS[lang] || en;
+  return (k, vars) => {
+    let s = d[k] != null ? d[k] : en[k] != null ? en[k] : k;
+    if (vars) for (const v in vars) s = s.replace('{' + v + '}', vars[v]);
+    return s;
+  };
+}

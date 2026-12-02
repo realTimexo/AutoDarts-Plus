@@ -76,3 +76,26 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === CHECK_ALARM) checkForUpdate();
 });
+
+
+// ── Streamer Tools: open the Overlay-Editor in its own window ────────
+let streamerWinId = null;
+async function openStreamer() {
+    const url = chrome.runtime.getURL('streamer.html');
+    try {
+        if (streamerWinId != null) {
+            try { await chrome.windows.update(streamerWinId, { focused: true }); return; }
+            catch (e) { streamerWinId = null; }
+        }
+        const w = await chrome.windows.create({ url, type: 'popup', width: 1600, height: 940 });
+        streamerWinId = w && w.id != null ? w.id : null;
+    } catch (e) {
+        try { await chrome.tabs.create({ url }); } catch (e2) {}
+    }
+}
+if (chrome.windows && chrome.windows.onRemoved) {
+    chrome.windows.onRemoved.addListener((id) => { if (id === streamerWinId) streamerWinId = null; });
+}
+chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (sender.id === chrome.runtime.id && msg && msg.type === 'adOpenStreamer') { openStreamer(); }
+});

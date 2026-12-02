@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "permissions": [
@@ -71,6 +71,7 @@
         "src/automation/lobby.js",
         "src/core/actions.js",
         "src/ui/renderer.js",
+        "src/streamer/live.js",
         "content-scripts/content.js"
       ],
       "run_at": "document_idle"

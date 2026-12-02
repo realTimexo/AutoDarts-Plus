@@ -17,6 +17,7 @@ const TOURNEY_PATH   = '/autodarts-plus/tournaments';
 const RANKED_PATH    = '/autodarts-plus/ranked';
 const SHORTCUTS_PATH = '/autodarts-plus/shortcuts';
 const AI_COACH_PATH  = '/autodarts-plus/ai-coach';
+const STREAMER_PATH  = '/autodarts-plus/streamer';
 const DONATE_URL     = 'https://timexo.gumroad.com/coffee';
 const TOURNEY_DIV_ID = 'autodarts-tools-config';
 const STORE_LINKS = {
@@ -51,6 +52,12 @@ function T() {
             scHubDesc: 'Bind keyboard keys to Next Player, Back and Calibrate while you play.',
             aiHubTitle: 'AI Match Coach',
             aiHubDesc: 'Ask an AI about your last match - what went well, what to work on.',
+            strHubTitle: 'Streamer Tools',
+            strHubDesc: 'Overlays for OBS & streaming. Build your own overlay and show your live match.',
+            strEditorTitle: 'Overlay Editor',
+            strEditorDesc: 'Design your OBS overlay: players, scores, darts, dartboard, texts. Opens in its own window with a URL for OBS.',
+            strEditorHint: 'Opens in a new window. Resolution 1920 × 1080.',
+            strPageTitle: 'Streamer Tools',
             exportBtn: 'Export',
             importBtn: 'Import',
             log: 'Log',
@@ -105,6 +112,12 @@ function T() {
             scHubDesc: 'Verknüpfe Tasten mit Nächster Spieler, Zurück und Kalibrieren während du spielst.',
             aiHubTitle: 'AI Match Coach',
             aiHubDesc: 'Frag eine KI zu deinem letzten Match - was lief gut, woran arbeiten.',
+            strHubTitle: 'Streamer-Tools',
+            strHubDesc: 'Overlays für OBS & Streaming. Baue dein eigenes Overlay und zeige dein Live-Match.',
+            strEditorTitle: 'Overlay-Editor',
+            strEditorDesc: 'Gestalte dein OBS-Overlay: Spieler, Punkte, Darts, Dartboard, Texte. Öffnet in einem eigenen Fenster mit URL für OBS.',
+            strEditorHint: 'Öffnet in einem neuen Fenster. Auflösung 1920 × 1080.',
+            strPageTitle: 'Streamer-Tools',
             exportBtn: 'Exportieren',
             importBtn: 'Importieren',
             log: 'Protokoll',
@@ -159,6 +172,12 @@ function T() {
             scHubDesc: 'Koppel toetsen aan Volgende speler, Terug en Kalibreren terwijl je speelt.',
             aiHubTitle: 'AI Match Coach',
             aiHubDesc: 'Vraag een AI naar je laatste wedstrijd - wat ging goed, waar op letten.',
+            strHubTitle: 'Streamer-tools',
+            strHubDesc: 'Overlays voor OBS & streaming. Bouw je eigen overlay en toon je live wedstrijd.',
+            strEditorTitle: 'Overlay-editor',
+            strEditorDesc: 'Ontwerp je OBS-overlay: spelers, scores, darts, dartbord, teksten. Opent in een eigen venster met URL voor OBS.',
+            strEditorHint: 'Opent in een nieuw venster. Resolutie 1920 × 1080.',
+            strPageTitle: 'Streamer-tools',
             exportBtn: 'Exporteren',
             importBtn: 'Importeren',
             log: 'Log',
@@ -228,34 +247,29 @@ async function safeRender(fn) {
   }
 }
 
-// Strips script-executing content from a user-supplied SVG before it is
-// ever inserted into the DOM via innerHTML: <script> tags, event-handler
-// attributes (onload, onerror, onclick, ...), and javascript: URIs in
-// href/xlink:href. "Custom SVG" dart skins can come from three places -
-// pasted directly by the user, loaded from extension storage, or merged
-// in via Import/Export of a shared config file - and every one of those
-// is untrusted input as far as the DOM is concerned. This MUST be called
-// on customSvg before it is stored and again before every render, not
-// just once somewhere in the chain.
-//
-// Prefers window.DOMPurify.sanitize() (src/core/purify.js, loaded before
-// this file) - a real DOMParser-based sanitizer, which handles attribute-
-// context breakouts that a regex approach can't reliably catch. Falls
-// back to a regex-based clean if that's unavailable for any reason.
+// User-supplied SVG ("Custom SVG" dart skins) comes from three places -
+// pasted by the user, loaded from extension storage, or merged in via
+// Import - and every one of them is untrusted. It is sanitised with the
+// genuine DOMPurify package (src/core/purify.js: USE_PROFILES svg +
+// svgFilters, FORBID_TAGS foreignObject/use/style/image) and is NEVER
+// inserted with innerHTML: callers get a DOM node (setSvgInto /
+// svgNodeFor) or an <img src="data:image/svg+xml,..."> where scripts can
+// not run. sanitizeSvg() returns a sanitised string for storage and
+// data: URLs only.
 function sanitizeSvg(svg) {
-  if (!svg) return svg;
-  if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
-    const cleaned = window.DOMPurify.sanitize(String(svg));
-    return cleaned || '';
-  }
-  let clean = String(svg);
-  clean = clean.replace(/<script[\s\S]*?<\/script>/gi, '');
-  clean = clean.replace(/\son\w+\s*=\s*"[^"]*"/gi, '');
-  clean = clean.replace(/\son\w+\s*=\s*'[^']*'/gi, '');
-  clean = clean.replace(/\son\w+\s*=\s*[^\s>]+/gi, '');
-  clean = clean.replace(/(href|xlink:href)\s*=\s*"(\s*javascript:[^"]*)"/gi, '$1="#"');
-  clean = clean.replace(/(href|xlink:href)\s*=\s*'(\s*javascript:[^']*)'/gi, "$1='#'");
-  return clean;
+  if (!svg) return '';
+  return (window.adSvg && window.adSvg.sanitizeSvgString(String(svg))) || '';
+}
+// Sanitised <svg> node for the given markup (or null).
+function svgNodeFor(markup) {
+  return (window.adSvg && window.adSvg.svgToNode(String(markup || ''))) || null;
+}
+// Replace the children of `el` with the sanitised SVG - no innerHTML.
+function setSvgInto(el, markup) {
+  if (!el) return;
+  el.replaceChildren();
+  const n = svgNodeFor(markup);
+  if (n) el.appendChild(n);
 }
 
 // Validates a color value is a plain hex code before it's ever
@@ -327,10 +341,8 @@ function replaceNewSiteDartIcons(svgMarkup) {
     if (svg.dataset.adSkin) return; // already one of ours — don't reprocess / loop
     if (!svg.querySelector('path[fill="' + DART_ICON_FILL + '"]')) return;
     const rect = svg.getBoundingClientRect();
-    const wrapper = document.createElement('span');
-    wrapper.innerHTML = svgMarkup;
-    const newSvg = wrapper.firstElementChild;
-    if (!newSvg || newSvg.tagName.toLowerCase() !== 'svg') return;
+    const newSvg = svgNodeFor(svgMarkup);
+    if (!newSvg) return;
     // Keep the original element's on-screen box so the icon doesn't blow
     // up the layout — these live in fixed-size containers.
     const w = svg.getAttribute('width'); const h = svg.getAttribute('height');
@@ -932,7 +944,7 @@ const getMain=()=>firstMatch(MAIN_CONTENT_SELECTORS);
 function hideMain(){const m=getMain();if(!m)return;Array.from(m.children).forEach(c=>{const id=c.id||'';if(!id.startsWith('adt-')&&!id.startsWith('adr-')&&id!==TOURNEY_DIV_ID)c.style.display='none';});}
 function showMain(){const m=getMain();if(!m)return;Array.from(m.children).forEach(c=>c.style.display='');}
 function clearAllPages(){
-  ['adt-hub','adt-cust','adt-tourn','adr-page','adt-shortcuts','adt-ai-coach','adr-ai-widget','adr-ai-panel'].forEach(id=>document.getElementById(id)?.remove());
+  ['adt-hub','adt-cust','adt-tourn','adr-page','adt-shortcuts','adt-ai-coach','adt-streamer','adr-ai-widget','adr-ai-panel'].forEach(id=>document.getElementById(id)?.remove());
   document.getElementById('adt-picker')?.remove();
   const td=document.getElementById(TOURNEY_DIV_ID);if(td&&!td.closest('#adt-tourn'))td.remove();
   activePart=null; showMain();
@@ -946,7 +958,17 @@ function showRankedModal(opts){
   document.getElementById('adr-modal')?.remove();
   const ov=document.createElement('div');ov.id='adr-modal';
   ov.style.cssText=`position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:99998;display:flex;align-items:center;justify-content:center;font-family:${FONT};`;
-  ov.innerHTML=`<div style="background:#1a1f2e;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:2rem;max-width:420px;width:90%;box-shadow:0 24px 60px rgba(0,0,0,.8);"><h2 style="margin:0 0 .6rem;font-size:1.1rem;font-weight:800;color:#fff;">${opts.title}</h2><div style="color:rgba(255,255,255,.6);font-size:.85rem;line-height:1.6;margin-bottom:1.5rem;">${opts.body}</div><div id="adr-mbtns" style="display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;"></div></div>`;
+  // Built with createElement + textContent (no innerHTML): title, body,
+  // code and note may contain error messages / bot names / API values.
+  const card=document.createElement('div');
+  card.style.cssText='background:#1a1f2e;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:2rem;max-width:420px;width:90%;box-shadow:0 24px 60px rgba(0,0,0,.8);';
+  const h2=document.createElement('h2');h2.style.cssText='margin:0 0 .6rem;font-size:1.1rem;font-weight:800;color:#fff;';h2.textContent=String(opts.title==null?'':opts.title);
+  const bodyEl=document.createElement('div');bodyEl.style.cssText='color:rgba(255,255,255,.6);font-size:.85rem;line-height:1.6;margin-bottom:1.5rem;white-space:pre-line;';
+  bodyEl.textContent=String(opts.body==null?'':opts.body);
+  if(opts.code!=null){const br=document.createElement('div');br.style.height='.8rem';const code=document.createElement('code');code.style.cssText='display:block;font-size:.72rem;color:rgba(255,255,255,.5);white-space:pre-wrap;word-break:break-word;margin-top:.6rem;';code.textContent=String(opts.code);bodyEl.appendChild(code);}
+  if(opts.note!=null){const note=document.createElement('div');note.style.cssText='margin-top:.8rem;';note.textContent=String(opts.note);bodyEl.appendChild(note);}
+  const btnRow=document.createElement('div');btnRow.id='adr-mbtns';btnRow.style.cssText='display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap;';
+  card.append(h2,bodyEl,btnRow);ov.appendChild(card);
   document.body.appendChild(ov);
   (opts.buttons||[]).forEach(b=>{const btn=document.createElement('button');btn.textContent=b.label;btn.style.cssText=`background:${b.primary?'rgba(99,179,237,.85)':'rgba(255,255,255,.07)'};border:1px solid ${b.primary?'rgba(99,179,237,.4)':'rgba(255,255,255,.12)'};border-radius:9px;padding:.5rem 1.1rem;color:#fff;font-size:.82rem;font-weight:700;cursor:pointer;font-family:${FONT};`;btn.onclick=()=>{ov.remove();b.onClick?.();};ov.querySelector('#adr-mbtns').appendChild(btn);});
   ov.onclick=e=>{if(e.target===ov)ov.remove();};
@@ -957,7 +979,7 @@ function showResultBanner(won,change,oldRi,newRi,newPct){
   const promoted=newRi>oldRi,demoted=newRi<oldRi,el=document.createElement('div');
   el.id='adr-result-banner';
   el.style.cssText=`position:fixed;top:20px;right:20px;background:${won?'rgba(72,187,120,.14)':'rgba(245,101,101,.14)'};border:1px solid ${won?'rgba(72,187,120,.35)':'rgba(245,101,101,.35)'};border-radius:14px;padding:1rem 1.3rem;color:#fff;font-family:${FONT};z-index:99997;min-width:200px;max-width:280px;box-shadow:0 12px 40px rgba(0,0,0,.6);animation:adrSlideIn .3s ease;`;
-  el.innerHTML=`<button id="adr-bx" style="position:absolute;top:8px;right:10px;background:none;border:none;color:rgba(255,255,255,.3);font-size:1rem;cursor:pointer;">✕</button><div style="font-size:1.15rem;font-weight:800;">${won?'✅ Win!':'❌ Loss'}</div><div style="font-size:.85rem;margin-top:.2rem;color:${won?'#68d391':'#fc8181'};font-weight:700;">${change>=0?'+':''}${change}%</div><div style="font-size:.78rem;color:rgba(255,255,255,.45);margin-top:.2rem;">${RANKS[newRi].name} — ${Math.round(newPct)}%</div>${promoted?`<div style="font-size:.8rem;font-weight:700;color:#68d391;margin-top:.3rem;">🏅 Promoted: ${RANKS[newRi].name}!</div>`:''}${demoted?`<div style="font-size:.8rem;font-weight:700;color:#fc8181;margin-top:.3rem;">⬇ Relegated to ${RANKS[newRi].name}</div>`:''}`;
+  el.innerHTML=`<button id="adr-bx" style="position:absolute;top:8px;right:10px;background:none;border:none;color:rgba(255,255,255,.3);font-size:1rem;cursor:pointer;">✕</button><div style="font-size:1.15rem;font-weight:800;">${won?'✅ Win!':'❌ Loss'}</div><div style="font-size:.85rem;margin-top:.2rem;color:${won?'#68d391':'#fc8181'};font-weight:700;">${change>=0?'+':''}${Number(change)||0}%</div><div style="font-size:.78rem;color:rgba(255,255,255,.45);margin-top:.2rem;">${RANKS[newRi].name} — ${Math.round(newPct)}%</div>${promoted?`<div style="font-size:.8rem;font-weight:700;color:#68d391;margin-top:.3rem;">🏅 Promoted: ${RANKS[newRi].name}!</div>`:''}${demoted?`<div style="font-size:.8rem;font-weight:700;color:#fc8181;margin-top:.3rem;">⬇ Relegated to ${RANKS[newRi].name}</div>`:''}`;
   document.body.appendChild(el);el.querySelector('#adr-bx').onclick=()=>el.remove();setTimeout(()=>el.parentNode&&el.remove(),10000);
 }
 async function manualResult(won){const data=await loadRanked(),updated=applyRankChange(data,won);await saveRanked(updated);await clearAM();countFreeGamePlayed();showResultBanner(won,updated.lastChange,data.rankIndex,updated.rankIndex,updated.percentage);renderRankedPage();}
@@ -1023,7 +1045,7 @@ async function startRankedMatch(){
     window.location.href=window._AD_PLAY+'/matches/'+lobby.id;
   }catch(err){
     // bot is already available from outer scope — no await needed here
-    showRankedModal({title:'Error Starting Match',body:`Could not start the match.<br><br><code style="font-size:.72rem;color:rgba(255,255,255,.5);">${err.message}</code><br><br>Manually start a <strong>1-Leg X01-501 Double Out</strong> match vs ${bot.name} and enter your result below.`,buttons:[{label:'✅ Win',primary:false,onClick:()=>manualResult(true)},{label:'❌ Loss',primary:false,onClick:()=>manualResult(false)},{label:'Cancel',primary:true,onClick:resetStartBtn}]});
+    showRankedModal({title:'Error Starting Match',body:'Could not start the match.',code:(err&&err.message)||String(err),note:'Manually start a 1-Leg X01-501 Double Out match vs '+String(bot&&bot.name)+' and enter your result below.',buttons:[{label:'✅ Win',primary:false,onClick:()=>manualResult(true)},{label:'❌ Loss',primary:false,onClick:()=>manualResult(false)},{label:'Cancel',primary:true,onClick:resetStartBtn}]});
   }
 }
 function resetStartBtn(){const btn=document.getElementById('adr-start-match');if(!btn)return;btn.disabled=false;btn.style.opacity='';loadRanked().then(d=>{const b=BOTS.find(x=>x.level===d.botLevel)||BOTS[0];btn.textContent='🎯 Start Ranked Match (1 Leg vs. '+b.name+')';});}
@@ -1061,7 +1083,7 @@ function openColorPicker(partKey,anchor){
   document.getElementById('adt-apply').onclick=()=>{pop.remove();activePart=null;};
   setTimeout(()=>document.addEventListener('click',function off(e){if(!pop.contains(e.target)&&!anchor.contains(e.target)){pop.remove();activePart=null;document.removeEventListener('click',off);}}),50);
 }
-const updatePreview=()=>{const p=document.getElementById('adt-prev');if(p)p.innerHTML=buildSvg(liveColors);};
+const updatePreview=()=>{setSvgInto(document.getElementById('adt-prev'),buildSvg(liveColors));};
 
 // ─── Import / Export ──────────────────────────────────────────────
 const TOURNEY_KEY = 'ad_local_tourney';
@@ -1250,6 +1272,7 @@ function renderHubPage(){
     ${hubCard('adt-c-tourn',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(104,211,145,.9)"><path d="M12 0L24 12V24H0V12L4 8V3H7V5L12 0ZM19 9h-2V7H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0011 19.9V22H7v2h10v-2h-4v-2.1a5.01 5.01 0 003.61-2.96C19.08 16.63 21 14.55 21 12V11c0-1.1-.9-2-2-2zM5 12V11h2v3.82C5.84 14.4 5 13.3 5 12zm14 0c0 1.3-.84 2.4-2 2.82V11h2v1z"/></svg>`,'linear-gradient(135deg,rgba(56,161,105,.2),rgba(56,161,105,.08))','rgba(56,161,105,.28)','rgba(104,211,145,.3)',t.tournTitle,t.tournDesc)}
     ${hubCard('adt-c-shortcuts',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(159,122,234,.9)"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zM11 8h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>`,'linear-gradient(135deg,rgba(159,122,234,.2),rgba(159,122,234,.08))','rgba(159,122,234,.28)','rgba(159,122,234,.3)',t.scHubTitle,t.scHubDesc)}
     ${hubCard('adt-c-ai',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(255,255,255,.9)"><path d="M12 2a9 9 0 0 0-9 9c0 3.5 2 6.5 5 8v2h8v-2c3-1.5 5-4.5 5-8a9 9 0 0 0-9-9zm-1 17v-1h2v1h-2zm5-8.5c0 1.9-1 3.5-2.5 4.5l-.5.3V17h-4v-1.7l-.5-.3C7 14 6 12.4 6 10.5 6 7.5 8.5 5 11.5 5h1C15.5 5 18 7.5 18 10.5z"/></svg>`,'linear-gradient(135deg,rgba(129,140,248,.22),rgba(99,179,237,.1))','rgba(129,140,248,.3)','rgba(129,140,248,.35)',t.aiHubTitle,t.aiHubDesc)}
+    ${hubCard('adt-c-streamer',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(45,212,191,.95)"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>`,'linear-gradient(135deg,rgba(45,212,191,.22),rgba(14,165,233,.22))','rgba(45,212,191,.35)','rgba(45,212,191,.4)',t.strHubTitle,t.strHubDesc)}
 
     <!-- Import / Export row -->
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
@@ -1274,6 +1297,7 @@ function renderHubPage(){
   pg.querySelector('#adt-c-tourn').onclick=()=>{history.pushState(null,'',TOURNEY_PATH);renderTournamentPage();};
   pg.querySelector('#adt-c-shortcuts').onclick=()=>{history.pushState(null,'',SHORTCUTS_PATH);renderShortcutsPage();};
   pg.querySelector('#adt-c-ai').onclick=()=>{history.pushState(null,'',AI_COACH_PATH);safeRender(renderAiCoachPage);};
+  pg.querySelector('#adt-c-streamer').onclick=()=>{history.pushState(null,'',STREAMER_PATH);renderStreamerPage();};
 
   // ── Update banner ──
   // Populated from chrome.storage.local (written by src/core/background.js,
@@ -1396,7 +1420,7 @@ function renderCustomizePage(){
       <div><h1 style="font-size:1.25rem;font-weight:700;margin:0 0 .15rem;">Customize Darts</h1><p style="margin:0;font-size:.75rem;color:rgba(255,255,255,.38);">Personalize your dart arrow appearance</p></div>
       <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer;user-select:none;"><span id="adt-en-lbl" style="font-size:.78rem;color:${liveColors.enabled?'#68d391':'rgba(255,255,255,.33)'};">${liveColors.enabled?'Enabled':'Disabled'}</span>${mkTog('adt-en',liveColors.enabled,'#48bb78','23px','3px',44,24)}</label>
     </div>
-    <div style="background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:2rem 1.5rem;display:flex;align-items:center;justify-content:center;"><div id="adt-prev" style="width:100%;">${buildSvg(liveColors)}</div></div>
+    <div style="background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:2rem 1.5rem;display:flex;align-items:center;justify-content:center;"><div id="adt-prev" style="width:100%;"></div></div>
     <div id="adt-col-sec" style="${liveColors.useCustomSvg?'opacity:.4;pointer-events:none;':''}transition:opacity .2s;">
       <div style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.075);border-radius:14px;overflow:hidden;">
         <div style="padding:.65rem 1rem;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;"><span style="font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.3);">Colors</span><label style="display:flex;align-items:center;gap:.45rem;cursor:pointer;user-select:none;"><span style="font-size:.7rem;color:rgba(255,255,255,.35);">Blend</span>${mkTog('adt-blend',liveColors.blend)}</label></div>
@@ -1422,7 +1446,7 @@ function renderCustomizePage(){
       return;
     }
     liveColors.useCustomSvg=e.target.checked;setTog('adt-ctog',liveColors.useCustomSvg);const cs=document.getElementById('adt-col-sec');if(cs){cs.style.opacity=liveColors.useCustomSvg?'.4':'1';cs.style.pointerEvents=liveColors.useCustomSvg?'none':'';}if(liveColors.useCustomSvg)liveColors.customSvg=document.getElementById('adt-svgta')?.value?.trim()||'';updatePreview();};
-  document.getElementById('adt-prevsvg')?.addEventListener('click',()=>{const raw=document.getElementById('adt-svgta')?.value?.trim(),err=document.getElementById('adt-svgerr');err.style.display='none';if(!raw){err.textContent='Please paste SVG code first.';err.style.display='block';return;}if(!raw.includes('<svg')){err.textContent='Invalid SVG.';err.style.display='block';return;}const clean=sanitizeSvg(raw);liveColors.customSvg=clean;liveColors.useCustomSvg=true;const p=document.getElementById('adt-prev');if(p)p.innerHTML=clean;const tog=document.getElementById('adt-ctog');if(tog&&!tog.checked){tog.checked=true;tog.dispatchEvent(new Event('change'));}});
+  document.getElementById('adt-prevsvg')?.addEventListener('click',()=>{const raw=document.getElementById('adt-svgta')?.value?.trim(),err=document.getElementById('adt-svgerr');err.style.display='none';if(!raw){err.textContent='Please paste SVG code first.';err.style.display='block';return;}if(!raw.includes('<svg')){err.textContent='Invalid SVG.';err.style.display='block';return;}const clean=sanitizeSvg(raw);liveColors.customSvg=clean;liveColors.useCustomSvg=true;setSvgInto(document.getElementById('adt-prev'),clean);const tog=document.getElementById('adt-ctog');if(tog&&!tog.checked){tog.checked=true;tog.dispatchEvent(new Event('change'));}});
   document.getElementById('adt-clrsvg')?.addEventListener('click',()=>{const ta=document.getElementById('adt-svgta');if(ta)ta.value='';liveColors.customSvg='';liveColors.useCustomSvg=false;const tog=document.getElementById('adt-ctog');if(tog&&tog.checked){tog.checked=false;tog.dispatchEvent(new Event('change'));}document.getElementById('adt-svgerr').style.display='none';updatePreview();});
   document.getElementById('adt-save')?.addEventListener('click',async()=>{liveColors.customSvg=sanitizeSvg(document.getElementById('adt-svgta')?.value?.trim()||'');await saveColors(liveColors);const m=document.getElementById('adt-savemsg');m.textContent='✓ Saved — applies on next match page.';m.style.display='block';setTimeout(()=>m.style.display='none',3500);});
 }
@@ -1515,6 +1539,22 @@ function keyLabel(code) {
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   return code;
+}
+
+function renderStreamerPage(){
+  clearAllPages();const mc=getMain();if(!mc)return;hideMain();
+  const t=T();
+  const pg=document.createElement('div');pg.id='adt-streamer';pg.className='max-w-400 mx-auto';pg.style.cssText=`display:flex;flex-direction:column;align-items:center;padding:2rem 1.5rem;color:var(--color-mono-white,#fff);font-family:${FONT};min-height:80vh;width:100%;box-sizing:border-box;`;
+  const wrap=document.createElement('div');wrap.style.cssText='width:100%;max-width:600px;display:flex;flex-direction:column;gap:1rem;';
+  pg.appendChild(wrap);mc.appendChild(pg);
+  wrap.appendChild(backBtn('AutoDarts +',()=>{history.pushState(null,'',PLUS_PATH);renderHubPage();}));
+  const h=document.createElement('h1');h.style.cssText='font-size:1.4rem;font-weight:800;margin:0;';h.textContent=t.strPageTitle;wrap.appendChild(h);
+  // static markup only (all strings come from the translation table above)
+  const holder=document.createElement('div');
+  holder.innerHTML=hubCard('adt-c-overlay',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(45,212,191,.95)"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2v10h16V7H4zm2 2h5v4H6V9zm7 0h5v2h-5V9z"/></svg>`,'linear-gradient(135deg,rgba(45,212,191,.22),rgba(14,165,233,.22))','rgba(45,212,191,.35)','rgba(45,212,191,.4)',t.strEditorTitle,t.strEditorDesc);
+  wrap.appendChild(holder.firstElementChild);
+  const hint=document.createElement('div');hint.style.cssText='font-size:.72rem;color:rgba(255,255,255,.4);';hint.textContent=t.strEditorHint;wrap.appendChild(hint);
+  wrap.querySelector('#adt-c-overlay').onclick=()=>{try{window.adLive.openEditor();}catch(e){console.error('[AutoDarts+] open editor failed',e);}};
 }
 
 function renderShortcutsPage(){
@@ -1752,7 +1792,7 @@ async function renderRankedPage(){
   const winRate=data.matchesPlayed>0?Math.round(data.wins/data.matchesPlayed*100):0,isWelt=!!rank.unlimited;
   const pctDisp=isWelt?(data.percentage%100||(data.percentage>0?100:0)):data.percentage;
   const rankPath=RANKS.map((r,i)=>{const cur=i===data.rankIndex,done=i<data.rankIndex;return `<div style="display:flex;align-items:center;gap:4px;"><div title="${r.name}" style="width:${cur?28:20}px;height:${cur?28:20}px;border-radius:50%;background:${done||cur?r.grad:'rgba(255,255,255,.08)'};border:${cur?'2px solid '+r.color:'1px solid rgba(255,255,255,.1)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:${cur?'0 0 10px '+r.shadowColor:'none'};">${done||cur?getRankIcon(r.id,cur?20:14):''}</div>${i<RANKS.length-1?`<div style="width:10px;height:2px;background:${done?'rgba(255,255,255,.25)':'rgba(255,255,255,.07)'};border-radius:1px;"></div>`:''}</div>`;}).join('');
-  const histRows=(data.history||[]).slice(0,8).map(h=>{const rA=RANKS[h.rankAfterId]||RANKS[0],pro=h.rankAfterId>h.rankBeforeId,dem=h.rankAfterId<h.rankBeforeId;const ds=new Date(h.date).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});return `<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:.55rem .8rem;display:flex;align-items:center;gap:.65rem;"><div style="width:26px;height:26px;border-radius:50%;background:${rA.grad};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${getRankIcon(rA.id,18)}</div><div style="flex:1;"><div style="font-size:.78rem;font-weight:700;color:${h.won?'#68d391':'#fc8181'};">${h.won?'Won':'Loss'}${pro?' ⬆':dem?' ⬇':''}</div><div style="font-size:.67rem;color:rgba(255,255,255,.28);">${rA.name} — ${Math.round(h.pctAfter)}%</div></div><div style="font-size:.8rem;font-weight:700;color:${h.change>=0?'#68d391':'#fc8181'};flex-shrink:0;">${h.change>=0?'+':''}${h.change}%</div><div style="font-size:.63rem;color:rgba(255,255,255,.2);flex-shrink:0;">${ds}</div></div>`;}).join('');
+  const histRows=(data.history||[]).slice(0,8).map(h=>{const rA=RANKS[h.rankAfterId]||RANKS[0],pro=h.rankAfterId>h.rankBeforeId,dem=h.rankAfterId<h.rankBeforeId;const ds=new Date(h.date).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});return `<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:.55rem .8rem;display:flex;align-items:center;gap:.65rem;"><div style="width:26px;height:26px;border-radius:50%;background:${rA.grad};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${getRankIcon(rA.id,18)}</div><div style="flex:1;"><div style="font-size:.78rem;font-weight:700;color:${h.won?'#68d391':'#fc8181'};">${h.won?'Won':'Loss'}${pro?' ⬆':dem?' ⬇':''}</div><div style="font-size:.67rem;color:rgba(255,255,255,.28);">${rA.name} — ${Math.round(h.pctAfter)}%</div></div><div style="font-size:.8rem;font-weight:700;color:${h.change>=0?'#68d391':'#fc8181'};flex-shrink:0;">${h.change>=0?'+':''}${Number(h.change)||0}%</div><div style="font-size:.63rem;color:rgba(255,255,255,.2);flex-shrink:0;">${ds}</div></div>`;}).join('');
   const allRanks=RANKS.map((r,i)=>{const cur=i===data.rankIndex,done=i<data.rankIndex;return `<div style="background:${cur?'rgba(255,255,255,.06)':'rgba(255,255,255,.02)'};border:1px solid ${cur?'rgba(255,255,255,.12)':'rgba(255,255,255,.05)'};border-radius:10px;padding:.5rem .8rem;display:flex;align-items:center;gap:.65rem;"><div style="width:30px;height:30px;border-radius:50%;background:${done||cur?r.grad:'rgba(255,255,255,.06)'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">${done||cur?getRankIcon(r.id,22):''}</div><div style="flex:1;font-size:.82rem;font-weight:${cur?800:600};color:${cur?r.color:'rgba(255,255,255,.4)'};">${r.name}${cur?' <span style="font-size:.68rem;color:rgba(255,255,255,.3);">← You</span>':''}</div><div style="font-size:.68rem;text-align:right;"><div style="color:rgba(72,187,120,.6);">+${r.winMin}–${r.winMax}%</div><div style="color:rgba(245,101,101,.6);">-${r.lossMin}–${r.lossMax}%</div></div></div>`;}).join('');
   const pg=document.createElement('div');pg.id='adr-page';pg.className='max-w-400 mx-auto';pg.style.cssText=`display:flex;flex-direction:column;align-items:center;padding:2.5rem 1.5rem;color:var(--color-mono-white,#fff);font-family:${FONT};min-height:80vh;width:100%;box-sizing:border-box;`;
   const wrap=document.createElement('div');wrap.style.cssText='width:100%;max-width:680px;display:flex;flex-direction:column;gap:1.1rem;';pg.appendChild(wrap);mc.appendChild(pg);
@@ -1760,7 +1800,7 @@ async function renderRankedPage(){
   const inner=document.createElement('div');inner.style.cssText='display:flex;flex-direction:column;gap:1.1rem;';
   inner.innerHTML=`
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;"><div style="display:flex;align-items:center;gap:.85rem;"><div style="width:42px;height:42px;background:linear-gradient(135deg,rgba(255,214,0,.25),rgba(255,150,0,.15));border:1px solid rgba(255,214,0,.25);border-radius:12px;display:flex;align-items:center;justify-content:center;"><svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(255,214,0,.9)"><path d="M12 2L13.09 8.26L20 9l-5.45 5.27L16 21l-4-2.1L8 21l1.45-6.73L4 9l6.91-.74L12 2z"/></svg></div><div><h1 style="font-size:1.3rem;font-weight:800;margin:0;">AutoDarts <span style="color:#FFD700;">Ranked</span></h1><p style="margin:.05rem 0 0;font-size:.7rem;color:rgba(255,255,255,.3);">Opponent: ${bot.name} (${bot.avg} avg)</p></div></div><button id="adr-chgbot" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.35rem .8rem;color:rgba(255,255,255,.5);font-size:.72rem;font-weight:600;cursor:pointer;font-family:${FONT};">Change Bot</button></div>
-    <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:1.6rem;position:relative;overflow:hidden;"><div style="position:absolute;inset:0;background:${rank.grad};opacity:.05;pointer-events:none;"></div><div style="display:flex;align-items:center;gap:1.1rem;margin-bottom:1.1rem;position:relative;"><div style="width:64px;height:64px;border-radius:50%;background:${rank.grad};padding:3px;box-shadow:0 0 24px ${rank.shadowColor};flex-shrink:0;animation:adrPulse 3s ease-in-out infinite;"><div style="width:100%;height:100%;border-radius:50%;background:#1a1f2e;display:flex;align-items:center;justify-content:center;">${getRankIcon(rank.id,48)}</div></div><div style="flex:1;"><div style="font-size:1.55rem;font-weight:900;letter-spacing:.04em;background:${rank.grad};-webkit-background-clip:text;-webkit-text-fill-color:transparent;">${rank.name}</div><div style="font-size:.82rem;color:rgba(255,255,255,.4);">${isWelt?Math.round(data.percentage)+'% accumulated':Math.round(data.percentage)+'% / 100%'}</div></div>${data.lastChange!==undefined?`<div style="font-size:1rem;font-weight:800;color:${data.lastChange>=0?'#68d391':'#fc8181'};">${data.lastChange>=0?'+':''}${data.lastChange}%</div>`:''}</div><div style="height:10px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden;margin-bottom:.4rem;"><div style="height:100%;width:${Math.min(Math.max(pctDisp,0),100)}%;background:${rank.grad};border-radius:6px;box-shadow:0 0 10px ${rank.shadowColor};transition:width .8s;"></div></div>${!isWelt?`<div style="display:flex;justify-content:space-between;font-size:.65rem;color:rgba(255,255,255,.25);"><span>0%</span>${data.rankIndex<RANKS.length-1?`<span style="color:rgba(255,255,255,.35);">→ ${RANKS[data.rankIndex+1].name}</span>`:''}<span>100%</span></div>`:`<div style="text-align:center;font-size:.7rem;color:rgba(155,89,182,.7);font-weight:700;">∞ World Master – unlimited</div>`}<div style="display:flex;align-items:center;gap:4px;margin-top:1rem;flex-wrap:wrap;">${rankPath}</div></div>
+    <div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:1.6rem;position:relative;overflow:hidden;"><div style="position:absolute;inset:0;background:${rank.grad};opacity:.05;pointer-events:none;"></div><div style="display:flex;align-items:center;gap:1.1rem;margin-bottom:1.1rem;position:relative;"><div style="width:64px;height:64px;border-radius:50%;background:${rank.grad};padding:3px;box-shadow:0 0 24px ${rank.shadowColor};flex-shrink:0;animation:adrPulse 3s ease-in-out infinite;"><div style="width:100%;height:100%;border-radius:50%;background:#1a1f2e;display:flex;align-items:center;justify-content:center;">${getRankIcon(rank.id,48)}</div></div><div style="flex:1;"><div style="font-size:1.55rem;font-weight:900;letter-spacing:.04em;background:${rank.grad};-webkit-background-clip:text;-webkit-text-fill-color:transparent;">${rank.name}</div><div style="font-size:.82rem;color:rgba(255,255,255,.4);">${isWelt?Math.round(data.percentage)+'% accumulated':Math.round(data.percentage)+'% / 100%'}</div></div>${data.lastChange!==undefined?`<div style="font-size:1rem;font-weight:800;color:${data.lastChange>=0?'#68d391':'#fc8181'};">${data.lastChange>=0?'+':''}${Number(data.lastChange)||0}%</div>`:''}</div><div style="height:10px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden;margin-bottom:.4rem;"><div style="height:100%;width:${Math.min(Math.max(pctDisp,0),100)}%;background:${rank.grad};border-radius:6px;box-shadow:0 0 10px ${rank.shadowColor};transition:width .8s;"></div></div>${!isWelt?`<div style="display:flex;justify-content:space-between;font-size:.65rem;color:rgba(255,255,255,.25);"><span>0%</span>${data.rankIndex<RANKS.length-1?`<span style="color:rgba(255,255,255,.35);">→ ${RANKS[data.rankIndex+1].name}</span>`:''}<span>100%</span></div>`:`<div style="text-align:center;font-size:.7rem;color:rgba(155,89,182,.7);font-weight:700;">∞ World Master – unlimited</div>`}<div style="display:flex;align-items:center;gap:4px;margin-top:1rem;flex-wrap:wrap;">${rankPath}</div></div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;"><div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:.9rem;text-align:center;"><div style="font-size:1.45rem;font-weight:800;">${data.matchesPlayed}</div><div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.28);margin-top:.15rem;">Games</div></div><div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:.9rem;text-align:center;"><div style="font-size:1.45rem;font-weight:800;color:#68d391;">${data.wins}</div><div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.28);margin-top:.15rem;">Wins</div></div><div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:.9rem;text-align:center;"><div style="font-size:1.45rem;font-weight:800;color:${winRate>=50?'#68d391':'#fc8181'};">${winRate}%</div><div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:rgba(255,255,255,.28);margin-top:.15rem;">Win Rate</div></div></div>
     <button id="adr-start-match" style="background:${rank.grad};border:none;border-radius:14px;padding:1rem;color:${rank.textColor};font-weight:800;font-size:1rem;font-family:${FONT};cursor:pointer;width:100%;box-shadow:0 6px 24px ${rank.shadowColor};letter-spacing:.03em;transition:filter .15s,transform .12s;">🎯 Start Ranked Match (1 Leg vs. ${bot.name})</button>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;font-size:.75rem;"><div style="background:rgba(72,187,120,.07);border:1px solid rgba(72,187,120,.15);border-radius:10px;padding:.7rem .9rem;"><div style="color:#68d391;font-weight:700;margin-bottom:.2rem;">✅ Win</div><div style="color:rgba(255,255,255,.45);">+${rank.winMin}% to +${rank.winMax}%</div></div><div style="background:rgba(245,101,101,.07);border:1px solid rgba(245,101,101,.15);border-radius:10px;padding:.7rem .9rem;"><div style="color:#fc8181;font-weight:700;margin-bottom:.2rem;">❌ Loss</div><div style="color:rgba(255,255,255,.45);">-${rank.lossMin}% to -${rank.lossMax}%</div></div></div>
@@ -1911,6 +1951,7 @@ async function main(){
       else if(initialHref.includes(TOURNEY_PATH)) safeRender(renderTournamentPage);
       else if(initialHref.includes(SHORTCUTS_PATH)) safeRender(renderShortcutsPage);
       else if(initialHref.includes(AI_COACH_PATH)) safeRender(renderAiCoachPage);
+      else if(initialHref.includes(STREAMER_PATH)) safeRender(renderStreamerPage);
       else if(initialHref.includes(PLUS_PATH)) safeRender(renderHubPage);
     }
 
@@ -1918,6 +1959,7 @@ async function main(){
     installShortcutListener();
 
     watchUrl(async url=>{
+      try{window.adLive&&window.adLive.onUrl();}catch(e){}
       const m=await waitFor(MAIN_CONTENT_SELECTORS,5000).catch(()=>null);
       if(!m)return;
       if(url.includes(CUSTOMIZE_PATH)) safeRender(async()=>{liveColors=await loadColors();renderCustomizePage();});
@@ -1925,6 +1967,7 @@ async function main(){
       else if(url.includes(TOURNEY_PATH)) safeRender(renderTournamentPage);
       else if(url.includes(SHORTCUTS_PATH)) safeRender(renderShortcutsPage);
       else if(url.includes(AI_COACH_PATH)) safeRender(renderAiCoachPage);
+      else if(url.includes(STREAMER_PATH)) safeRender(renderStreamerPage);
       else if(url.includes(PLUS_PATH)) safeRender(renderHubPage);
       else clearAllPages();
       if(url.includes('/matches')){injectDartSkin();setTimeout(startResultPolling,2500);}

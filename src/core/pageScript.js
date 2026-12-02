@@ -64,4 +64,31 @@
         }
         return _origSetHeader.apply(this, arguments);
     };
+
+    // ── Live match frames for the Streamer overlay ───────────────────
+    // Wraps WebSocket so we can read the match-state frames AutoDarts
+    // itself receives (channel "autodarts.matches") and forward them to
+    // the content script (src/streamer/live.js). Read-only: frames are
+    // never modified.
+    try {
+        const NativeWS = window.WebSocket;
+        const Wrapped = function(...a) {
+            const ws = new NativeWS(...a);
+            try {
+                ws.addEventListener('message', (ev) => {
+                    try {
+                        if (typeof ev.data !== 'string' || ev.data.indexOf('autodarts.matches') === -1) return;
+                        const m = JSON.parse(ev.data);
+                        if (m && m.channel === 'autodarts.matches' && m.data && m.data.id) {
+                            window.postMessage({ source: 'adplus-ws', match: m.data }, window.location.origin);
+                        }
+                    } catch (e) {}
+                });
+            } catch (e) {}
+            return ws;
+        };
+        Wrapped.prototype = NativeWS.prototype;
+        ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(k => { try { Wrapped[k] = NativeWS[k]; } catch (e) {} });
+        window.WebSocket = Wrapped;
+    } catch (e) {}
 })();

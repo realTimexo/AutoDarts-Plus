@@ -1,6 +1,6 @@
 {
   "name": "autodarts-plus",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,8 +9,12 @@
     "build:firefox": "vite build --mode firefox && node firefox-security-fix.cjs && node zip-script.cjs firefox"
   },
   "devDependencies": {
-    "vite": "^5.4.0",
     "@crxjs/vite-plugin": "^2.0.0-beta.23",
-    "archiver": "^6.0.0"
+    "archiver": "^6.0.0",
+    "vite": "^5.4.0"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "peerjs": "^1.5.5"
   }
 }

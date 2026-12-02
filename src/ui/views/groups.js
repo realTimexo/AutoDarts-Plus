@@ -6,14 +6,14 @@
 			startKo: 'KO-Phase starten',
 			schedule: 'SPIELPLAN GRUPPE',
 			returnRound: 'RÜCKRUNDE GRUPPE',
-			hinBtn: 'Hinrunde', 
+			hinBtn: 'Hinrunde',
 			rueckBtn: 'Rückrunde'
 		},
         'en': {
 			startKo: 'START KO-PHASE',
-			schedule: 'GROUP SCHEDULE', 
-			returnRound: 'RETURN LEG GROUP', 
-			hinBtn: 'First Leg', 
+			schedule: 'GROUP SCHEDULE',
+			returnRound: 'RETURN LEG GROUP',
+			hinBtn: 'First Leg',
 			rueckBtn: 'Return Leg'
 		},
         'nl': {
@@ -32,7 +32,7 @@
 		.ad-group-section { margin-bottom: 30px; }
         .ad-group-match-header { color: #3182CE; font-weight: bold; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
         .ad-group-match-container { display: flex; flex-wrap: wrap; gap: 15px; }
-        
+
 		/* --- SYMMETRISCHER LIQUID SLIDER --- */
         .liquid-slider-wrapper {
             --slider-w: 320px;
@@ -104,18 +104,18 @@
         .schedule-tab-btn.active { color: white; text-shadow: 0 0 10px rgba(255,255,255,0.5); }
 
         /* --- KO-BUTTON (SOLID GLASS LOOK) --- */
-        .btn-start-ko { 
-            background: rgba(49, 130, 206, 0.75); 
+        .btn-start-ko {
+            background: rgba(49, 130, 206, 0.75);
             backdrop-filter: blur(14px) saturate(180%);
             border: 1px solid rgba(255, 255, 255, 0.2);
             color: white; padding: 16px 35px; border-radius: 20px; cursor: pointer;
             text-transform: uppercase; font-weight: 800; letter-spacing: 2px;
             box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-            margin: 30px auto 50px auto; display: block; 
+            margin: 30px auto 50px auto; display: block;
             transition: all 0.3s ease;
         }
-        .btn-start-ko:hover { 
-            transform: translateY(-2px); 
+        .btn-start-ko:hover {
+            transform: translateY(-2px);
             background: rgba(66, 153, 225, 0.9);
             box-shadow: 0 20px 45px rgba(49, 130, 206, 0.5);
         }
@@ -125,7 +125,7 @@
     window.adGroups = {
 		render: function(state, containerWidth, getCurrentlyAdvancing) {
 			let html = "";
-			
+
 			// 1. Tabellen-Grid rendern
 			html += window.adTables.renderStandingGrid(state.groups, 'GROUPS', state.surrenderedPlayers, getCurrentlyAdvancing(), containerWidth);
 
@@ -170,7 +170,7 @@
 
                 html += `
                     <div class="ad-group-section">
-                        <div class="ad-group-match-header">${(state.scheduleTab === 'RUECK' ? t.returnRound : t.schedule)} ${g.id}</div>
+                        <div class="ad-group-match-header">${(state.scheduleTab === 'RUECK' ? t.returnRound : t.schedule)} ${window.adTourney.escapeHtml(String(g.id))}</div>
                         <div class="ad-group-match-container">
                             ${displayMatches.map(m => window.adMatchbox.render(m, activeMatches.indexOf(m), 'group')).join('')}
                         </div>

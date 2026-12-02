@@ -1,0 +1,31 @@
+# Publishes the OBS overlay page (overlay/) to GitHub Pages:
+#   https://<user>.github.io/<repo>/overlay/?r=<code>
+# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy overlay page
+on:
+  push:
+    branches: [main]
+    paths: ['overlay/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p _site/overlay && cp -r overlay/* _site/overlay/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
