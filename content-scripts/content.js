@@ -921,14 +921,56 @@ const MAIN_NAV_SELECTORS = [
 ];
 const MAIN_CONTENT_SELECTORS = [
   'main .h-full.overflow-y-auto',        // new site
-  '#root > div > div:nth-of-type(2)'      // legacy site
+  '#root > div > div:nth-of-type(2)',     // legacy site
+  'main'                                  // generic fallback after redesigns
 ];
 const ROOT_READY_SELECTORS = [
   '#root header',                         // new site
-  '#root > div:nth-of-type(1)'            // legacy site
+  '#root > div:nth-of-type(1)',           // legacy site
+  'header', '#root > *'                   // generic fallback
 ];
 
+// Finds the main navigation even after AutoDarts changes class names /
+// aria-labels: known selectors first, then heuristics (a <nav>/role=navigation
+// whose links point at the usual sections, then a header row with >=3 links).
+const NAV_LINK_RE=/^\/(lobbies|boards|tournaments|stats|statistics|matches|history|play|online|home|friends|leaderboard)?(\/|$)/;
+function findNav(){
+  for(const sel of MAIN_NAV_SELECTORS){ const el=document.querySelector(sel); if(el) return el; }
+  // 1) cluster of >=3 links in the top bar (works regardless of class names / labels)
+  const groups=new Map();
+  document.querySelectorAll('a[href]').forEach(a=>{
+    if(a.closest('[id^="adt-"],[id^="adr-"],main')) return;
+    const r=a.getBoundingClientRect();
+    if(!r.width||!r.height||r.top>140||r.bottom<0) return;
+    const host=a.parentElement&&a.parentElement.tagName==='LI'?a.parentElement.parentElement:a.parentElement;
+    if(!host) return;
+    const g=groups.get(host)||{n:0,m:0};g.n++;
+    try{if(NAV_LINK_RE.test(new URL(a.href,location.origin).pathname))g.m++;}catch(e){}
+    groups.set(host,g);
+  });
+  let top=null,topScore=0;
+  groups.forEach((g,host)=>{const sc=g.n+g.m*2;if(g.n>=3&&sc>topScore){topScore=sc;top=host;}});
+  if(top) return top;
+  let best=null,score=0;
+  document.querySelectorAll('nav, [role="navigation"]').forEach(n=>{
+    if(n.closest('main')) return;
+    if(n.closest('[id^="adt-"],[id^="adr-"]')) return;
+    const links=[...n.querySelectorAll('a[href]')];
+    const sc=links.filter(a=>{try{return NAV_LINK_RE.test(new URL(a.href,location.origin).pathname);}catch(e){return false;}}).length;
+    if(links.length>=2 && sc>score){score=sc;best=n;}
+  });
+  if(best) return best;
+  const hdr=document.querySelector('#root header, header');
+  if(hdr){
+    for(const p of hdr.querySelectorAll('div,ul,nav')){
+      if([...p.children].filter(c=>c.tagName==='A').length>=3) return p;
+    }
+  }
+  return null;
+}
+const isLegacyNav=n=>n.matches('#root > div > div > .chakra-stack');
 function firstMatch(selectors){
+  if(selectors===MAIN_NAV_SELECTORS) return findNav();
   for(const sel of selectors){ const el=document.querySelector(sel); if(el) return el; }
   return null;
 }
@@ -1836,11 +1878,21 @@ function renderTournamentPage(){
 // nav reappeared.
 let _sidebarWatchdog=null;
 let _sidebarBusy=false;
+let _navMissing=false;
+function buildFloatButton(){
+  const b=document.createElement('a');
+  b.id='adt-plus-float';b.href=PLUS_PATH;b.textContent='AutoDarts +';
+  b.style.cssText='position:fixed;left:14px;bottom:14px;z-index:99990;background:#1a1f2e;color:#fff;font:700 13px system-ui,sans-serif;padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.2);box-shadow:0 6px 20px rgba(0,0,0,.5);cursor:pointer;text-decoration:none;';
+  b.addEventListener('click',e=>{e.preventDefault();history.pushState(null,'',PLUS_PATH);renderHubPage();});
+  document.body.appendChild(b);
+}
 
 function buildNavButton(nav){
   document.getElementById('adt-plus-btn')?.remove();
+  document.getElementById('adt-plus-btn-li')?.remove();
+  document.getElementById('adt-plus-float')?.remove();
 
-  if(nav.matches('nav[aria-label="Main navigation"]')){
+  if(!isLegacyNav(nav)){
     // ── New site (play.autodarts.com): plain text nav link, no icon,
     // same classes as Home/Play/Online/Tournaments/Stats.
     const template=nav.querySelector('a[href]');
@@ -1863,7 +1915,11 @@ function buildNavButton(nav){
       document.head.appendChild(st);
     }
     btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();history.pushState(null,'',PLUS_PATH);renderHubPage();});
-    nav.appendChild(btn);
+    if(template&&template.parentElement&&template.parentElement.tagName==='LI'&&template.parentElement.parentElement){
+      const li=template.parentElement.cloneNode(false);li.id='adt-plus-btn-li';li.appendChild(btn);template.parentElement.parentElement.appendChild(li);
+    } else {
+      (template&&template.parentElement&&nav.contains(template.parentElement)?template.parentElement:nav).appendChild(btn);
+    }
   } else {
     // ── Legacy site (play-v1.autodarts.com / old .io build): icon +
     // label button cloned from the last sidebar item, as before.
@@ -1887,10 +1943,16 @@ function buildNavButton(nav){
 function maintainSidebarButton(){
   if(_sidebarBusy) return;
   const nav=firstMatch(MAIN_NAV_SELECTORS);
-  if(!nav) return; // e.g. fullscreen match view — nothing we can (or should) do right now
+  if(!nav){
+    // No navigation found at all (redesign we don't know yet): keep the
+    // feature reachable with a small floating button instead of vanishing.
+    if(_navMissing && !document.getElementById('adt-plus-float') && !location.pathname.includes('/matches/')) buildFloatButton();
+    return; // e.g. fullscreen match view — nothing we can (or should) do right now
+  }
+  document.getElementById('adt-plus-float')?.remove();
   const existing=document.getElementById('adt-plus-btn');
   if(existing && existing.isConnected){
-    if(nav.matches('nav[aria-label="Main navigation"]')){
+    if(!isLegacyNav(nav)){
       existing.dataset.status = location.pathname.startsWith(PLUS_PATH) ? 'active' : '';
     } else {
       const w=document.querySelector('#root > div > div')?.getBoundingClientRect().width||999;
@@ -1907,7 +1969,7 @@ async function injectSidebar(){
   try{
     const nav=await waitFor(MAIN_NAV_SELECTORS,15000);
     buildNavButton(nav);
-  }catch(e){console.error('[AutoDarts+] Sidebar inject failed',e&&e.message);}
+  }catch(e){console.error('[AutoDarts+] Sidebar inject failed',e&&e.message);_navMissing=true;}
   if(!_sidebarWatchdog) _sidebarWatchdog=setInterval(maintainSidebarButton,1500);
 }
 
