@@ -19,12 +19,55 @@ const COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const FONTS = {
-  inter:   "system-ui,'Segoe UI',Roboto,Arial,sans-serif",
-  impact:  "Impact,'Arial Narrow Bold',Haettenschweiler,sans-serif",
-  rounded: "'Trebuchet MS','Segoe UI',Verdana,sans-serif",
-  mono:    "ui-monospace,Consolas,'Courier New',monospace",
-  serif:   "Georgia,'Times New Roman',serif",
+  inter:       "system-ui,'Segoe UI',Roboto,Arial,sans-serif",
+  arial:       "Arial,Helvetica,sans-serif",
+  arialBlack:  "'Arial Black','Arial Bold',Gadget,sans-serif",
+  impact:      "Impact,'Arial Narrow Bold',Haettenschweiler,sans-serif",
+  verdana:     "Verdana,Geneva,sans-serif",
+  tahoma:      "Tahoma,Geneva,sans-serif",
+  trebuchet:   "'Trebuchet MS','Segoe UI',sans-serif",
+  segoe:       "'Segoe UI',Frutiger,'Helvetica Neue',sans-serif",
+  bahnschrift: "Bahnschrift,'DIN Alternate','Franklin Gothic Medium',sans-serif",
+  franklin:    "'Franklin Gothic Medium','Arial Narrow',sans-serif",
+  lucida:      "'Lucida Sans Unicode','Lucida Grande',sans-serif",
+  georgia:     "Georgia,'Times New Roman',serif",
+  times:       "'Times New Roman',Times,serif",
+  palatino:    "'Palatino Linotype','Book Antiqua',Palatino,serif",
+  garamond:    "Garamond,'Palatino Linotype',serif",
+  courier:     "'Courier New',Courier,monospace",
+  consolas:    "Consolas,'Lucida Console',monospace",
+  mono:        "ui-monospace,Consolas,'Courier New',monospace",
+  comic:       "'Comic Sans MS','Comic Neue',cursive",
+  brush:       "'Brush Script MT','Segoe Script',cursive",
 };
+export const FONT_LABELS = {
+  inter: 'System (Standard)', arial: 'Arial', arialBlack: 'Arial Black', impact: 'Impact', verdana: 'Verdana', tahoma: 'Tahoma',
+  trebuchet: 'Trebuchet MS', segoe: 'Segoe UI', bahnschrift: 'Bahnschrift (DIN)', franklin: 'Franklin Gothic', lucida: 'Lucida Sans',
+  georgia: 'Georgia', times: 'Times New Roman', palatino: 'Palatino', garamond: 'Garamond', courier: 'Courier New', consolas: 'Consolas',
+  mono: 'Monospace', comic: 'Comic Sans', brush: 'Brush Script',
+};
+const FONT_NAME_RE = /^[A-Za-z0-9 _-]{1,40}$/;
+const FONT_DATA_RE = /^data:(?:font\/(?:woff2?|ttf|otf|sfnt)|application\/(?:font-woff2?|x-font-ttf|x-font-otf|font-sfnt|octet-stream));base64,[A-Za-z0-9+/=]+$/;
+export const MAX_FONTS = 3;
+export const MAX_FONT_BYTES = 900000;
+export function isSafeFontData(v) { return typeof v === 'string' && v.length <= MAX_FONT_BYTES * 1.4 && FONT_DATA_RE.test(v); }
+export function fontCss(v) {
+  if (typeof v === 'string' && v.startsWith('f:') && FONT_NAME_RE.test(v.slice(2))) return "'" + v.slice(2) + "'," + FONTS.inter;
+  return FONTS[v] || FONTS.inter;
+}
+const loadedFonts = new Map();
+function registerFonts(list, onLoad) {
+  if (typeof FontFace === 'undefined' || !document.fonts) return;
+  (list || []).forEach((f) => {
+    const key = f.name + ':' + f.data.length;
+    if (loadedFonts.has(key)) return;
+    loadedFonts.set(key, true);
+    try {
+      const ff = new FontFace(f.name, 'url(' + f.data + ')');
+      ff.load().then(() => { document.fonts.add(ff); if (onLoad) onLoad(); }).catch(() => {});
+    } catch (e) { /* ignore bad font */ }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Object types + property schema (drives the editor's property panel)
@@ -32,31 +75,45 @@ export const FONTS = {
 // ---------------------------------------------------------------------------
 const SHOW_WHEN = { k: 'showWhen', t: 'select', def: 'always', opts: ['always', 'inMatch'] };
 
+const CARD_PROPS = [
+  { k: 'layout', t: 'select', def: 'card', opts: ['card', 'row'] },
+  { k: 'showAvatar', t: 'bool', def: true },
+  { k: 'showName', t: 'bool', def: true },
+  { k: 'showScore', t: 'bool', def: true },
+  { k: 'showLegs', t: 'bool', def: true },
+  { k: 'showSets', t: 'bool', def: false },
+  { k: 'showDarts', t: 'bool', def: true },
+  { k: 'showLastScore', t: 'bool', def: true },
+  { k: 'showAverage', t: 'bool', def: true },
+  { k: 'showFirst9', t: 'bool', def: true },
+  { k: 'showCheckout', t: 'bool', def: true },
+  { k: 'showThrowing', t: 'bool', def: true },
+  { k: 'bgColor', t: 'color', def: '#0f172a' },
+  { k: 'bgOpacity', t: 'range', def: 88, min: 0, max: 100, step: 1 },
+  { k: 'textColor', t: 'color', def: '#ffffff' },
+  { k: 'accentColor', t: 'color', def: '#38bdf8' },
+  { k: 'activeColor', t: 'color', def: '#22d3ee' },
+  { k: 'radius', t: 'range', def: 18, min: 0, max: 60, step: 1 },
+  { k: 'fontSize', t: 'range', def: 22, min: 10, max: 60, step: 1 },
+  { k: 'font', t: 'font', def: 'inter' },
+];
+
 export const TYPES = {
   playerCard: {
     size: [270, 470],
     props: [
-      { k: 'seat', t: 'select', def: '1', opts: ['1', '2', '3', '4'] },
-      { k: 'layout', t: 'select', def: 'card', opts: ['card', 'row'] },
-      { k: 'showAvatar', t: 'bool', def: true },
-      { k: 'showName', t: 'bool', def: true },
-      { k: 'showScore', t: 'bool', def: true },
-      { k: 'showLegs', t: 'bool', def: true },
-      { k: 'showSets', t: 'bool', def: false },
-      { k: 'showDarts', t: 'bool', def: true },
-      { k: 'showLastScore', t: 'bool', def: true },
-      { k: 'showAverage', t: 'bool', def: true },
-      { k: 'showFirst9', t: 'bool', def: true },
-      { k: 'showCheckout', t: 'bool', def: true },
-      { k: 'showThrowing', t: 'bool', def: true },
-      { k: 'bgColor', t: 'color', def: '#0f172a' },
-      { k: 'bgOpacity', t: 'range', def: 88, min: 0, max: 100, step: 1 },
-      { k: 'textColor', t: 'color', def: '#ffffff' },
-      { k: 'accentColor', t: 'color', def: '#38bdf8' },
-      { k: 'activeColor', t: 'color', def: '#22d3ee' },
-      { k: 'radius', t: 'range', def: 18, min: 0, max: 60, step: 1 },
-      { k: 'fontSize', t: 'range', def: 22, min: 10, max: 60, step: 1 },
-      { k: 'font', t: 'select', def: 'inter', opts: Object.keys(FONTS) },
+      { k: 'seat', t: 'select', def: '1', opts: ['1', '2', '3', '4', '5', '6', '7', '8'] },
+      { k: 'hideEmpty', t: 'bool', def: true },
+      ...CARD_PROPS,
+      SHOW_WHEN,
+    ],
+  },
+  playerList: {
+    size: [420, 640],
+    props: [
+      { k: 'direction', t: 'select', def: 'column', opts: ['column', 'row'] },
+      { k: 'gap', t: 'range', def: 14, min: 0, max: 80, step: 1 },
+      ...CARD_PROPS,
       SHOW_WHEN,
     ],
   },
@@ -73,7 +130,7 @@ export const TYPES = {
       { k: 'accentColor', t: 'color', def: '#38bdf8' },
       { k: 'radius', t: 'range', def: 16, min: 0, max: 60, step: 1 },
       { k: 'fontSize', t: 'range', def: 26, min: 10, max: 80, step: 1 },
-      { k: 'font', t: 'select', def: 'inter', opts: Object.keys(FONTS) },
+      { k: 'font', t: 'font', def: 'inter' },
       SHOW_WHEN,
     ],
   },
@@ -100,7 +157,7 @@ export const TYPES = {
       { k: 'accentColor', t: 'color', def: '#38bdf8' },
       { k: 'radius', t: 'range', def: 16, min: 0, max: 60, step: 1 },
       { k: 'fontSize', t: 'range', def: 28, min: 10, max: 80, step: 1 },
-      { k: 'font', t: 'select', def: 'inter', opts: Object.keys(FONTS) },
+      { k: 'font', t: 'font', def: 'inter' },
       SHOW_WHEN,
     ],
   },
@@ -114,7 +171,7 @@ export const TYPES = {
       { k: 'align', t: 'select', def: 'center', opts: ['left', 'center', 'right'] },
       { k: 'uppercase', t: 'bool', def: false },
       { k: 'shadow', t: 'bool', def: true },
-      { k: 'font', t: 'select', def: 'inter', opts: Object.keys(FONTS) },
+      { k: 'font', t: 'font', def: 'inter' },
       { k: 'bgColor', t: 'color', def: '#000000' },
       { k: 'bgOpacity', t: 'range', def: 0, min: 0, max: 100, step: 1 },
       { k: 'radius', t: 'range', def: 0, min: 0, max: 60, step: 1 },
@@ -144,7 +201,7 @@ export const TYPES = {
   },
 };
 
-export const TYPE_ORDER = ['playerCard', 'gameBar', 'dartboard', 'visit', 'text', 'image', 'box'];
+export const TYPE_ORDER = ['playerCard', 'playerList', 'gameBar', 'dartboard', 'visit', 'text', 'image', 'box'];
 
 // Tokens that can be used in "text" objects
 export const TOKENS = ['game', 'variant', 'base', 'mode', 'leg', 'set', 'legsToWin', 'setsToWin',
@@ -176,6 +233,7 @@ function normProps(type, raw) {
       case 'number':
       case 'range': out[p.k] = clamp(v, p.min, p.max, p.def); break;
       case 'select': out[p.k] = p.opts.includes(String(v)) ? String(v) : p.def; break;
+      case 'font': out[p.k] = typeof v === 'string' && (FONTS[v] || (v.startsWith('f:') && FONT_NAME_RE.test(v.slice(2)))) ? v : p.def; break;
       case 'color': out[p.k] = typeof v === 'string' && COLOR_RE.test(v) ? v : p.def; break;
       case 'textarea': out[p.k] = typeof v === 'string' ? v.slice(0, 600) : p.def; break;
       case 'url': out[p.k] = isSafeImageSrc(v) ? v : ''; break;
@@ -204,7 +262,12 @@ export function createObject(type, overrides = {}) {
 }
 
 export function normalizeConfig(cfg) {
-  const out = { version: CONFIG_VERSION, objects: [] };
+  const out = { version: CONFIG_VERSION, branding: !(cfg && cfg.branding === false), fonts: [], objects: [] };
+  if (cfg && Array.isArray(cfg.fonts)) {
+    for (const f of cfg.fonts.slice(0, MAX_FONTS)) {
+      if (f && typeof f.name === 'string' && FONT_NAME_RE.test(f.name) && isSafeFontData(f.data)) out.fonts.push({ name: f.name, data: f.data });
+    }
+  }
   const list = cfg && Array.isArray(cfg.objects) ? cfg.objects.slice(0, 60) : [];
   const seen = new Set();
   for (const o of list) {
@@ -258,7 +321,7 @@ export function demoState() {
     base: 501, inMode: 'SI', outMode: 'DO', leg: 2, set: 1, legsToWin: 3, setsToWin: 0, finished: false,
     players: [
       { name: 'Timexo', avatar: '', remaining: 141, legs: 1, sets: 0, avg: 68.42, first9: 74.1, checkout: 33.3,
-        last: 100, lastDarts: ['T20', 'T20', '20'], throwing: true, winner: false },
+        last: 117, lastDarts: ['T20', 'T19'], lastBusted: false, throwing: true, winner: false },
       { name: 'Mia', avatar: '', remaining: 220, legs: 1, sets: 0, avg: 54.17, first9: 61.8, checkout: 12.5,
         last: 45, lastDarts: ['15', '15', '15'], throwing: false, winner: false },
     ],
@@ -401,7 +464,7 @@ function buildPlayerCard(o, st, tr) {
   const pl = seatPlayer(st, Number(p.seat));
   const root = el('div', 'ado-card ado-card-' + p.layout);
   root.style.fontSize = p.fontSize + 'px';
-  root.style.fontFamily = FONTS[p.font] || FONTS.inter;
+  root.style.fontFamily = fontCss(p.font);
   root.style.color = p.textColor;
   root.style.background = rgba(p.bgColor, p.bgOpacity);
   root.style.borderRadius = p.radius + 'px';
@@ -442,14 +505,11 @@ function buildPlayerCard(o, st, tr) {
   if (p.showDarts) {
     let labels = [];
     let busted = false;
-    if (pl) {
-      if (pl.throwing && st.visit) { labels = st.visit.darts.map(d => d.l); busted = !!st.visit.busted; }
-      else labels = pl.lastDarts || [];
-    }
+    if (pl) { labels = pl.lastDarts || []; busted = !!pl.lastBusted; }
     root.appendChild(dartChips(labels, p.accentColor, p.textColor, busted));
   }
   if (p.showLastScore) {
-    const lastTxt = pl && pl.throwing && st.visit ? st.visit.total : (pl ? pl.last : null);
+    const lastTxt = pl ? pl.last : null;
     const l = el('div', 'ado-last', tr('last') + ' ' + (lastTxt == null ? '–' : lastTxt));
     root.appendChild(l);
   }
@@ -463,11 +523,21 @@ function buildPlayerCard(o, st, tr) {
   return root;
 }
 
+function buildPlayerList(o, st, tr) {
+  const p = o.props;
+  const root = el('div', 'ado-list');
+  root.style.flexDirection = p.direction;
+  root.style.gap = p.gap + 'px';
+  const n = Math.max(1, Math.min(8, (st.players || []).length || 2));
+  for (let i = 1; i <= n; i++) root.appendChild(buildPlayerCard({ props: { ...p, seat: String(i) } }, st, tr));
+  return root;
+}
+
 function buildGameBar(o, st, tr) {
   const p = o.props;
   const root = el('div', 'ado-bar');
   root.style.fontSize = p.fontSize + 'px';
-  root.style.fontFamily = FONTS[p.font] || FONTS.inter;
+  root.style.fontFamily = fontCss(p.font);
   root.style.color = p.textColor;
   root.style.background = rgba(p.bgColor, p.bgOpacity);
   root.style.borderRadius = p.radius + 'px';
@@ -485,7 +555,7 @@ function buildVisit(o, st, tr) {
   const p = o.props;
   const root = el('div', 'ado-visit');
   root.style.fontSize = p.fontSize + 'px';
-  root.style.fontFamily = FONTS[p.font] || FONTS.inter;
+  root.style.fontFamily = fontCss(p.font);
   root.style.color = p.textColor;
   root.style.background = rgba(p.bgColor, p.bgOpacity);
   root.style.borderRadius = p.radius + 'px';
@@ -505,7 +575,7 @@ function buildText(o, st) {
   const p = o.props;
   const root = el('div', 'ado-text');
   root.style.fontSize = p.fontSize + 'px';
-  root.style.fontFamily = FONTS[p.font] || FONTS.inter;
+  root.style.fontFamily = fontCss(p.font);
   root.style.color = p.color;
   root.style.fontWeight = p.weight;
   root.style.textAlign = p.align;
@@ -572,6 +642,12 @@ const CSS = `
 .ado-card-row .ado-avatar{width:2.6em;height:2.6em;font-size:1.1em;}
 .ado-card-row .ado-score{font-size:2.6em;}
 .ado-card-row .ado-stats{width:auto;margin:0;}
+.ado-list{display:flex;}
+.ado-list>*{flex:1 1 0;min-width:0;min-height:0;}
+.ado-brand{position:absolute;top:18px;right:26px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7);font-family:system-ui,'Segoe UI',Arial,sans-serif;pointer-events:none;z-index:10000;}
+.ado-brand .b0,.ado-brand .b2{display:block;font-size:17px;font-weight:600;opacity:.9;line-height:1.15;}
+.ado-brand .b1{display:block;font-size:34px;font-weight:900;line-height:1.05;letter-spacing:.01em;}
+.ado-brand .b3{display:block;font-size:12px;opacity:.7;margin-top:4px;}
 .ado-bar{display:flex;align-items:center;justify-content:center;gap:.8em;padding:.3em 1em;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;}
 .ado-bar-main{font-weight:800;letter-spacing:.02em;}
 .ado-bar-chip{font-size:.7em;font-weight:800;border:.1em solid;border-radius:99em;padding:.15em .7em;letter-spacing:.06em;text-transform:uppercase;}
@@ -596,9 +672,9 @@ function ensureCss() {
 }
 
 const DICT = {
-  en: { legs: 'LEGS', sets: 'SETS', last: 'LAST', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST' },
-  de: { legs: 'LEGS', sets: 'SETS', last: 'LETZTE', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST' },
-  nl: { legs: 'LEGS', sets: 'SETS', last: 'LAATSTE', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST' },
+  en: { legs: 'LEGS', sets: 'SETS', last: 'LAST', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST', brand0: 'Made with', brand1: 'AutoDarts Plus', brand1b: '', brand2: 'by Timexo' },
+  de: { legs: 'LEGS', sets: 'SETS', last: 'LETZTE', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST', brand0: 'Mit', brand1: 'AutoDarts Plus', brand1b: 'erstellt', brand2: 'von Timexo' },
+  nl: { legs: 'LEGS', sets: 'SETS', last: 'LAATSTE', avg: 'AVG', first9: 'FIRST 9', co: 'CHECKOUT', firstTo: 'First to', leg: 'Leg', set: 'Set', bust: 'BUST', brand0: 'Gemaakt met', brand1: 'AutoDarts Plus', brand1b: '', brand2: 'door Timexo' },
 };
 
 export class OverlayRenderer {
@@ -609,18 +685,24 @@ export class OverlayRenderer {
     this.lang = opts.lang || 'en';
     this.root = el('div', 'ado-root');
     host.appendChild(this.root);
+    this.brandEl = null;
     this.nodes = new Map();
     this.cfg = { objects: [] };
     this.state = emptyState();
   }
   setLang(l) { this.lang = DICT[l] ? l : 'en'; this.nodes.forEach(n => { n.sig = null; }); this.render(); }
-  setConfig(cfg) { this.cfg = normalizeConfig(cfg); this.render(); }
+  setConfig(cfg) {
+    this.cfg = normalizeConfig(cfg);
+    registerFonts(this.cfg.fonts, () => { this.nodes.forEach(n => { n.sig = null; }); this.render(); });
+    this.render();
+  }
   setState(st) { this.state = st && typeof st === 'object' ? st : emptyState(); this.render(); }
 
   _dep(o) {
     const st = this.state;
     switch (o.type) {
-      case 'playerCard': return [seatPlayer(st, Number(o.props.seat)), st.visit, st.active];
+      case 'playerCard': return [seatPlayer(st, Number(o.props.seat)), st.active];
+      case 'playerList': return [st.players, st.active];
       case 'dartboard': return [st.visit];
       case 'image': case 'box': return null;
       case 'visit': return [st.visit];
@@ -644,7 +726,8 @@ export class OverlayRenderer {
       e.style.left = o.x + 'px'; e.style.top = o.y + 'px';
       e.style.width = o.w + 'px'; e.style.height = o.h + 'px';
       e.style.zIndex = String(idx + 1);
-      const show = o.visible && (o.props.showWhen !== 'inMatch' || st.active);
+      const emptySeat = o.type === 'playerCard' && o.props.hideEmpty && st.active && !seatPlayer(st, Number(o.props.seat));
+      const show = o.visible && !emptySeat && (o.props.showWhen !== 'inMatch' || st.active);
       e.style.display = show ? '' : 'none';
       if (this.root.children[idx] !== e) this.root.insertBefore(e, this.root.children[idx] || null);
       if (!show) return;
@@ -654,6 +737,7 @@ export class OverlayRenderer {
       let content;
       switch (o.type) {
         case 'playerCard': content = buildPlayerCard(o, st, tr); break;
+        case 'playerList': content = buildPlayerList(o, st, tr); break;
         case 'gameBar': content = buildGameBar(o, st, tr); break;
         case 'dartboard': content = buildBoard(o.props, st.visit ? st.visit.darts : []); break;
         case 'visit': content = buildVisit(o, st, tr); break;
@@ -663,6 +747,13 @@ export class OverlayRenderer {
       }
       e.replaceChildren(content);
     });
+    // small, removable "made with" credit (top right)
+    if (this.cfg.branding) {
+      if (!this.brandEl) { this.brandEl = el('div', 'ado-brand'); ['b0', 'b1', 'b2', 'b3'].forEach(c => this.brandEl.appendChild(el('span', c))); }
+      const bk = ['brand0', 'brand1', 'brand1b', 'brand2'];
+      Array.from(this.brandEl.children).forEach((c, i) => { c.textContent = tr(bk[i]); c.style.display = tr(bk[i]) ? 'block' : 'none'; });
+      if (this.brandEl.parentNode !== this.root) this.root.appendChild(this.brandEl);
+    } else if (this.brandEl && this.brandEl.parentNode) this.brandEl.remove();
     for (const [id, n] of this.nodes) {
       if (!alive.has(id)) { n.el.remove(); this.nodes.delete(id); }
     }
