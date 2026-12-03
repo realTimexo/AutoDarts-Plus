@@ -1,5 +1,8 @@
 // Editor translations (en / de / nl). Missing keys fall back to English, then to the key.
 const en = {
+  openUrl: 'Open', openUrlHelp: 'Open the overlay in a browser tab to test the connection',
+  fonts: 'CUSTOM FONTS', addFont: 'Add font file', fontHelp: 'TTF, OTF, WOFF or WOFF2. The font is saved inside your layout and sent to OBS.', fontTooBig: 'Font file is too large (max 900 KB).', fontLimit: 'Maximum {n} custom fonts.', branding: 'Show "Made with AutoDarts Plus" (top right)',
+  'type.playerList': 'All players', 'p.hideEmpty': 'Hide if no player', 'p.direction': 'Direction', 'p.gap': 'Gap', 'o.column': 'Column',
   title: 'Overlay Editor', streamerTools: 'Streamer Tools', elements: 'ELEMENTS', add: 'Add element', properties: 'PROPERTIES',
   noSelection: 'Select an element on the canvas or in the list to edit its properties.',
   saved: 'Saved', saving: 'Saving…', undo: 'Undo', redo: 'Redo', reset: 'Reset layout', resetConfirm: 'Reset the overlay to the default layout? Your current layout will be lost.',
@@ -26,6 +29,9 @@ const en = {
   'o.inter': 'System', 'o.impact': 'Impact', 'o.rounded': 'Rounded', 'o.mono': 'Monospace', 'o.serif': 'Serif',
 };
 const de = {
+  openUrl: 'Öffnen', openUrlHelp: 'Overlay im Browser-Tab öffnen, um die Verbindung zu testen',
+  fonts: 'EIGENE SCHRIFTARTEN', addFont: 'Schriftdatei hinzufügen', fontHelp: 'TTF, OTF, WOFF oder WOFF2. Die Schrift wird im Layout gespeichert und an OBS gesendet.', fontTooBig: 'Schriftdatei ist zu groß (max. 900 KB).', fontLimit: 'Maximal {n} eigene Schriftarten.', branding: '„Mit AutoDarts Plus erstellt“ anzeigen (oben rechts)',
+  'type.playerList': 'Alle Spieler', 'p.hideEmpty': 'Ausblenden ohne Spieler', 'p.direction': 'Richtung', 'p.gap': 'Abstand', 'o.column': 'Spalte',
   title: 'Overlay-Editor', streamerTools: 'Streamer-Tools', elements: 'ELEMENTE', add: 'Element hinzufügen', properties: 'EIGENSCHAFTEN',
   noSelection: 'Wähle ein Element auf der Fläche oder in der Liste, um seine Eigenschaften zu bearbeiten.',
   saved: 'Gespeichert', saving: 'Speichert…', undo: 'Rückgängig', redo: 'Wiederholen', reset: 'Layout zurücksetzen', resetConfirm: 'Overlay auf das Standard-Layout zurücksetzen? Dein aktuelles Layout geht verloren.',
@@ -52,6 +58,9 @@ const de = {
   'o.inter': 'System', 'o.impact': 'Impact', 'o.rounded': 'Rund', 'o.mono': 'Monospace', 'o.serif': 'Serif',
 };
 const nl = {
+  openUrl: 'Openen', openUrlHelp: 'Open de overlay in een tabblad om de verbinding te testen',
+  fonts: 'EIGEN LETTERTYPEN', addFont: 'Lettertypebestand toevoegen', fontHelp: 'TTF, OTF, WOFF of WOFF2. Het lettertype wordt in je layout opgeslagen en naar OBS gestuurd.', fontTooBig: 'Lettertypebestand is te groot (max. 900 KB).', fontLimit: 'Maximaal {n} eigen lettertypen.', branding: '"Gemaakt met AutoDarts Plus" tonen (rechtsboven)',
+  'type.playerList': 'Alle spelers', 'p.hideEmpty': 'Verbergen zonder speler', 'p.direction': 'Richting', 'p.gap': 'Afstand', 'o.column': 'Kolom',
   title: 'Overlay-editor', streamerTools: 'Streamer-tools', elements: 'ELEMENTEN', add: 'Element toevoegen', properties: 'EIGENSCHAPPEN',
   noSelection: 'Kies een element op het canvas of in de lijst om de eigenschappen te bewerken.',
   saved: 'Opgeslagen', saving: 'Opslaan…', undo: 'Ongedaan maken', redo: 'Opnieuw', reset: 'Layout resetten', resetConfirm: 'Overlay terugzetten naar de standaardlayout? Je huidige layout gaat verloren.',
