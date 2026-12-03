@@ -45,12 +45,16 @@
 
     // newest turn first
     const t0 = turns[0];
-    const liveTurn = t0 && !t0.finishedAt && t0.playerId === curId ? t0 : null;
+    // The newest turn is shown as long as it has darts (also while the darts
+    // are still in the board waiting for takeout); a fresh empty turn clears it.
+    const hasThrows = (t) => !!(t && Array.isArray(t.throws) && t.throws.length);
+    const liveTurn = hasThrows(t0) ? t0 : null;
     const out = [];
     players.forEach(({ p, i }) => {
       const st = (m.stats && m.stats[i] && m.stats[i].matchStats) || {};
       const sc = m.scores && m.scores[i] ? m.scores[i] : {};
-      const lastTurn = turns.find(t => t && t.playerId === p.id && t.finishedAt);
+      const lastTurn = turns.find(t => t && t.playerId === p.id && (t.finishedAt || hasThrows(t)));
+      const lastDartsArr = lastTurn ? mapDarts(lastTurn.throws) : [];
       let co = num(st.checkoutPercent, NaN);
       if (Number.isFinite(co) && co <= 1) co *= 100;
       out.push({
@@ -58,8 +62,9 @@
         remaining: num(m.gameScores && m.gameScores[i], 0),
         legs: num(sc.legs, 0), sets: num(sc.sets, 0),
         avg: num(st.average, NaN), first9: num(st.first9Average, NaN), checkout: co,
-        last: lastTurn ? num(lastTurn.points, 0) : null,
-        lastDarts: lastTurn ? mapDarts(lastTurn.throws).map(d => d.l) : [],
+        last: lastTurn ? (lastTurn.busted ? 0 : (lastTurn.finishedAt ? num(lastTurn.points, 0) : lastDartsArr.reduce((a, b) => a + b.p, 0))) : null,
+        lastDarts: lastDartsArr.map(d => d.l),
+        lastBusted: !!(lastTurn && lastTurn.busted),
         throwing: !finished && i === cur,
         winner: finished && num(m.winner, -1) === i,
       });
@@ -69,7 +74,8 @@
     let visit = null;
     if (liveTurn && !finished) {
       const d = mapDarts(liveTurn.throws);
-      visit = { seat: cur, name: str(m.players[cur] && m.players[cur].name, 40), darts: d,
+      const owner = (m.players || []).find(pp => pp && pp.id === liveTurn.playerId) || m.players[cur];
+      visit = { seat: cur, name: str(owner && owner.name, 40), darts: d,
         total: d.reduce((a, b) => a + b.p, 0), busted: !!liveTurn.busted };
     }
     return {
@@ -81,26 +87,58 @@
   let pending = null, timer = null, lastWrite = 0, currentId = '';
   const idInUrl = () => { const m = location.pathname.match(/\/matches\/([^/?#]+)/); return m ? m[1] : ''; };
 
-  function write(state) {
-    try { chrome.storage.local.set({ adLiveState: state }); } catch (e) {}
-  }
+  let lastFrameAt = 0, gotFrame = false, storeTimer = null, lastStore = 0, lastState = null;
+  function storeNow(state) { try { chrome.storage.local.set({ adLiveState: state }); } catch (e) { /* ignore */ } }
+  // Push to the Overlay-Editor immediately (runtime message) and persist (throttled)
   function schedule(state) {
-    pending = state;
-    const wait = Math.max(0, 150 - (Date.now() - lastWrite));
-    if (timer) return;
-    timer = setTimeout(() => { timer = null; lastWrite = Date.now(); write(pending); }, wait);
+    lastState = state;
+    try {
+      const pr = chrome.runtime.sendMessage({ type: 'adLive', state });
+      if (pr && pr.catch) pr.catch(() => {});
+    } catch (e) { /* editor not open */ }
+    const wait = Math.max(0, 400 - (Date.now() - lastStore));
+    if (storeTimer) return;
+    storeTimer = setTimeout(() => { storeTimer = null; lastStore = Date.now(); storeNow(lastState); }, wait);
   }
+
+  // REST access: fills the overlay as soon as a match is open (no first dart needed)
+  // and keeps it fresh when no live frame arrived for a while.
+  let polling = false;
+  async function pollOnce(id, waitToken) {
+    if (polling || !id) return;
+    polling = true;
+    try {
+      let tok = window._adToken;
+      for (let i = 0; waitToken && i < 40 && !tok; i++) { await new Promise(r => setTimeout(r, 500)); tok = window._adToken; }
+      if (!tok || idInUrl() !== id) return;
+      const api = window._AD_API || 'https://api.autodarts.com';
+      const r = await fetch(api + '/gs/v0/matches/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tok } });
+      if (!r.ok) { console.debug('[AutoDarts+] live: match fetch', r.status); return; }
+      const m = await r.json();
+      if (!m || typeof m !== 'object' || (m.id && m.id !== id) || idInUrl() !== id) return;
+      if (Date.now() - lastFrameAt < 3000) return; // a fresher live frame arrived meanwhile
+      if (!m.id) m.id = id;
+      currentId = id; schedule(build(m));
+    } catch (e) { console.debug('[AutoDarts+] live: fetch/build failed', e && e.message); } finally { polling = false; }
+  }
+  setInterval(() => {
+    const id = idInUrl();
+    if (id && Date.now() - lastFrameAt > 4000) pollOnce(id, false);
+  }, 2500);
 
   window.addEventListener('message', (ev) => {
     if (ev.source !== window || !ev.data || ev.data.source !== 'adplus-ws' || !ev.data.match) return;
     const m = ev.data.match;
     const urlId = idInUrl();
     if (urlId && m.id !== urlId) return;
-    try { currentId = m.id; schedule(build(m)); } catch (e) {}
+    try { currentId = m.id; gotFrame = true; lastFrameAt = Date.now(); schedule(build(m)); } catch (e) { console.debug('[AutoDarts+] live: build failed', e && e.message); }
   });
+  if (idInUrl()) pollOnce(idInUrl(), true);
 
   window.adLive = {
     onUrl() {
+      const id = idInUrl();
+      if (id && id !== currentId) { gotFrame = false; pollOnce(id, true); }
       if (!idInUrl() && currentId) {
         currentId = '';
         schedule({ v: 1, active: false, matchId: '', variant: '', game: '', base: 0, inMode: '', outMode: '', leg: 0, set: 0,
