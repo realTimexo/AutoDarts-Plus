@@ -5,10 +5,12 @@ import Peer from 'peerjs';
 import {
   OverlayRenderer, TYPES, TYPE_ORDER, TOKENS, CANVAS_W, CANVAS_H,
   createObject, newId, defaultConfig, normalizeConfig, demoState, emptyState, isSafeImageSrc,
+  FONTS, FONT_LABELS, MAX_FONTS, MAX_FONT_BYTES, isSafeFontData,
 } from '../../overlay/overlay-core.js';
 import { makeT, LANGS } from './i18n.js';
 
 const DEFAULT_BASE = 'https://realtimexo.github.io/AutoDarts-Plus/overlay/';
+const VERSION = (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) ? chrome.runtime.getManifest().version : '0';
 const K = { cfg: 'adStreamerCfg', room: 'adStreamerRoom', base: 'adStreamerBase', lang: 'adStreamerLang', adLang: 'adLang', live: 'adLiveState' };
 
 // ---------------------------------------------------------------- storage
@@ -95,6 +97,7 @@ function changed(light) {
 function fullRefresh() { rend.setConfig(cfg); renderList(); renderProps(); drawHandles(); }
 
 // ---------------------------------------------------------------- PeerJS host
+let takenTries = 0;
 let peer = null; const conns = new Set(); let hostStatus = 'starting'; let pingTimer = null;
 function setHostStatus(s) { hostStatus = s; renderConn(); }
 function renderConn() {
@@ -111,7 +114,7 @@ function startHost() {
   if (peer) { try { peer.destroy(); } catch (e) { /* ignore */ } }
   conns.clear(); setHostStatus('starting');
   peer = new Peer('adplus-' + room, { debug: 0 });
-  peer.on('open', () => setHostStatus('ready'));
+  peer.on('open', () => { takenTries = 0; setHostStatus('ready'); });
   peer.on('connection', (c) => {
     c.on('open', () => { conns.add(c); send(c, { t: 'cfg', cfg }); send(c, { t: 'state', state: previewState() }); renderConn(); });
     const drop = () => { conns.delete(c); renderConn(); };
@@ -119,12 +122,19 @@ function startHost() {
   });
   peer.on('disconnected', () => { setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 1500); });
   peer.on('error', (e) => {
-    if (e && e.type === 'unavailable-id') { setHostStatus('taken'); return; }
+    if (e && e.type === 'unavailable-id') {
+      // the signalling server still holds the ID of a just-closed editor window: retry for a while
+      takenTries++;
+      if (takenTries > 20) { setHostStatus('taken'); return; }
+      setHostStatus('starting');
+      setTimeout(startHost, 4000);
+      return;
+    }
     setHostStatus('err');
-    setTimeout(() => { if (hostStatus === 'err') startHost(); }, 6000);
+    setTimeout(() => { if (hostStatus === 'err') startHost(); }, 5000);
   });
   clearInterval(pingTimer);
-  pingTimer = setInterval(() => conns.forEach(c => send(c, { t: 'ping' })), 10000);
+  pingTimer = setInterval(() => conns.forEach(c => send(c, { t: 'ping' })), 5000);
 }
 
 // ---------------------------------------------------------------- misc helpers
@@ -134,7 +144,7 @@ function genRoom() {
 }
 function overlayUrl() {
   const b = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-  return b + '?r=' + room + '&lang=' + lang;
+  return b + '?r=' + room + '&lang=' + lang + '&v=' + encodeURIComponent(VERSION);
 }
 const objLabel = (o) => o.name || t('type.' + o.type);
 
@@ -214,6 +224,9 @@ function renderProps() {
         input = h('div', null, h('textarea', { maxlength: 600, oninput: (e) => set(e.target.value) }, v),
           h('div', { class: 'help' }, t('tokensHelp', { tokens: TOKENS.map(k => '{' + k + '}').join(' ') })));
         break;
+      case 'font': input = h('select', { onchange: (e) => set(e.target.value) },
+        Object.keys(FONTS).map(k => h('option', { value: k, selected: k === v }, FONT_LABELS[k] || k)),
+        cfg.fonts.map(f => h('option', { value: 'f:' + f.name, selected: ('f:' + f.name) === v }, '★ ' + f.name))); break;
       case 'url': input = imageField(p, v, set); break;
       default: input = h('input', { type: 'text', value: v, oninput: (e) => set(e.target.value) });
     }
@@ -358,8 +371,14 @@ function build() {
   const left = h('div', { class: 'left' },
     h('div', { class: 'sec' }, h('h3', null, t('elements')), h('div', { class: 'addwrap' }, addBtn, menu)),
     ui.list,
+    h('div', { class: 'sec' },
+      h('label', { class: 'row', style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: cfg.branding, onchange: (e) => { cfg.branding = e.target.checked; changed(true); } }), t('branding')),
+      h('h3', null, t('fonts')), (ui.fontList = h('div')),
+      h('button', { class: 'btn sm', onclick: () => ui.fontFile.click() }, '+ ' + t('addFont')),
+      (ui.fontFile = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2', style: 'display:none', onchange: addFontFile })),
+      h('p', { class: 'help' }, t('fontHelp'))),
     h('div', { class: 'sec urlbox' }, h('h3', null, t('overlayUrl')), ui.urlInput,
-      h('div', { class: 'row' }, copyBtn, h('button', { class: 'btn sm', onclick: async () => {
+      h('div', { class: 'row' }, copyBtn, h('button', { class: 'btn sm', title: t('openUrlHelp'), onclick: () => { window.open(overlayUrl() + '&status=1', '_blank', 'noopener'); } }, t('openUrl')), h('button', { class: 'btn sm', onclick: async () => {
         if (!confirm(t('newRoomConfirm'))) return; room = genRoom(); await store.set({ [K.room]: room }); ui.urlInput.value = overlayUrl(); startHost();
       } }, t('newRoom'))),
       h('p', { class: 'help' }, t('urlHelp')),
@@ -388,13 +407,50 @@ function build() {
 
   rend = new OverlayRenderer(ui.stageBox, { lang });
   rend.setState(previewState());
-  fullRefresh(); renderConn(); updateUndoBtns(); updateLiveNote();
+  fullRefresh(); renderFonts(); renderConn(); updateUndoBtns(); updateLiveNote();
   new ResizeObserver(fitStage).observe(ui.viewport);
   fitStage();
 }
 function rebuild() { build(); }
+function renderFonts() {
+  ui.fontList.replaceChildren();
+  cfg.fonts.forEach((f, i) => ui.fontList.appendChild(h('div', { class: 'row', style: 'margin-bottom:4px' },
+    h('span', { style: 'flex:1;font-family:\'' + f.name + '\'' }, '★ ' + f.name),
+    h('button', { class: 'ib', title: t('delete'), onclick: () => {
+      const key = 'f:' + f.name; cfg.fonts.splice(i, 1);
+      cfg.objects.forEach(o => { if (o.props.font === key) o.props.font = 'inter'; });
+      changed(); renderFonts(); renderProps();
+    } }, '🗑'))));
+}
+async function addFontFile(e) {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (cfg.fonts.length >= MAX_FONTS) { alert(t('fontLimit', { n: MAX_FONTS })); return; }
+  if (f.size > MAX_FONT_BYTES) { alert(t('fontTooBig')); return; }
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (!['ttf', 'otf', 'woff', 'woff2'].includes(ext)) return;
+  const bytes = new Uint8Array(await f.arrayBuffer()); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  const data = 'data:font/' + ext + ';base64,' + btoa(bin);
+  let name = f.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 40) || 'Font';
+  while (cfg.fonts.some(x => x.name === name)) name = (name + '2').slice(0, 40);
+  if (!isSafeFontData(data)) return;
+  cfg.fonts.push({ name, data }); changed(); renderFonts(); renderProps();
+}
 function setMode(m) { mode = m; build(); broadcastState(); }
-function updateLiveNote() { if (ui.liveNote) ui.liveNote.textContent = mode === 'live' ? (liveState.active ? t('liveOk') : t('liveNone')) : ''; }
+function updateLiveNote() {
+  if (!ui.liveNote) return;
+  if (mode !== 'live') { ui.liveNote.textContent = ''; return; }
+  if (!liveState.active) { ui.liveNote.textContent = t('liveNone'); return; }
+  const age = liveState.ts ? Math.max(0, Math.round((Date.now() - liveState.ts) / 1000)) : 0;
+  ui.liveNote.textContent = t('liveOk') + (age > 10 ? ' (' + age + 's)' : '');
+}
+setInterval(updateLiveNote, 2000);
+function applyLive(st) {
+  if (!st || typeof st !== 'object' || !Array.isArray(st.players)) return;
+  liveState = st; updateLiveNote();
+  if (mode === 'live') { rend.setState(liveState); broadcastState(); }
+}
 
 function exportCfg() {
   const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
@@ -443,12 +499,18 @@ addEventListener('keydown', (e) => {
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area !== 'local') return;
       if (ch[K.live] && ch[K.live].newValue && typeof ch[K.live].newValue === 'object') {
-        liveState = ch[K.live].newValue; updateLiveNote();
-        if (mode === 'live') { rend.setState(liveState); broadcastState(); }
+        const nv = ch[K.live].newValue;
+        if (!liveState || !liveState.ts || (nv.ts || 0) >= liveState.ts) applyLive(nv);
       }
       if (ch[K.adLang] && !s[K.lang]) { /* language chosen on the site: applied next time the editor opens */ }
     });
   }
+  if (hasChrome && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, sender) => {
+      if (sender && sender.id === chrome.runtime.id && msg && msg.type === 'adLive') applyLive(msg.state);
+    });
+  }
+  addEventListener('beforeunload', () => { try { if (peer) peer.destroy(); } catch (e) { /* ignore */ } });
   // keep demo mode in sync for OBS too
   if (mode === 'demo') setTimeout(broadcastState, 500);
 })();
