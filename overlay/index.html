@@ -14,6 +14,10 @@
 <div id="stage"></div>
 <div id="status"></div>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="overlay.js"></script>
+<script type="module">
+  // cache-busting: OBS' browser caches modules aggressively; the editor adds &v=<version> to the URL
+  const v = new URLSearchParams(location.search).get('v') || '0';
+  import('./overlay.js?v=' + encodeURIComponent(v));
+</script>
 </body>
 </html>
