@@ -1,8 +1,9 @@
 // AutoDarts+ OBS overlay page: connects (WebRTC via PeerJS) to the Overlay-Editor
 // window and renders exactly what the editor shows. URL: ?r=<room>[&demo=1][&status=1][&lang=de]
-import { OverlayRenderer, normalizeConfig, defaultConfig, demoState, emptyState } from './overlay-core.js';
 
 const q = new URLSearchParams(location.search);
+const { OverlayRenderer, normalizeConfig, defaultConfig, demoState, emptyState } =
+  await import('./overlay-core.js?v=' + encodeURIComponent(q.get('v') || '0'));
 const room = (q.get('r') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
 const stage = document.getElementById('stage');
 const statusEl = document.getElementById('status');
@@ -24,33 +25,37 @@ if (q.get('demo') === '1') {
 } else if (!room) {
   setStatus('missing ?r=');
 } else {
-  let peer = null, conn = null, lastMsg = 0, timer = null;
-  const connect = () => {
-    try { if (conn) conn.close(); } catch (e) { /* ignore */ }
-    if (!peer || peer.destroyed || peer.disconnected) return;
-    conn = peer.connect('adplus-' + room, { reliable: true, serialization: 'json' });
-    conn.on('open', () => { lastMsg = Date.now(); setStatus('connected'); conn.send({ t: 'hello' }); });
-    conn.on('data', (m) => {
+  let peer = null, conn = null, lastMsg = 0, dialAt = 0;
+  const dial = () => {
+    if (!peer || peer.destroyed || peer.disconnected || !peer.open) return;
+    try { if (conn) { conn.removeAllListeners && conn.removeAllListeners(); conn.close(); } } catch (e) { /* ignore */ }
+    dialAt = Date.now();
+    const c = peer.connect('adplus-' + room, { reliable: true, serialization: 'json' });
+    conn = c;
+    c.on('open', () => { lastMsg = Date.now(); setStatus('connected'); c.send({ t: 'hello' }); });
+    c.on('data', (m) => {
       if (!m || typeof m !== 'object') return;
       lastMsg = Date.now();
       if (m.t === 'cfg') rend.setConfig(normalizeConfig(m.cfg));
       else if (m.t === 'state') rend.setState(m.state);
     });
-    conn.on('close', () => { setStatus('waiting for editor…'); rend.setState(emptyState()); });
-    conn.on('error', () => setStatus('error – retrying'));
+    const lost = () => { if (conn === c) { setStatus('waiting for editor…'); rend.setState(emptyState()); setTimeout(() => { if (conn === c) dial(); }, 2000); } };
+    c.on('close', lost); c.on('error', lost);
   };
   const start = () => {
     peer = new window.peerjs.Peer({ debug: 0 });
-    peer.on('open', () => { setStatus('signalling ok'); connect(); });
+    peer.on('open', () => { setStatus('signalling ok'); dial(); });
     peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
-    peer.on('error', () => setStatus('waiting for editor…'));
+    peer.on('error', () => { setStatus('waiting for editor…'); setTimeout(() => { if (peer && peer.open) dial(); }, 3000); });
     peer.on('close', () => setTimeout(start, 3000));
   };
   start();
-  // watchdog: re-dial when the host went silent (host pings every 10 s)
-  timer = setInterval(() => {
-    if (!peer || peer.destroyed) return;
-    if (!conn || !conn.open || Date.now() - lastMsg > 30000) connect();
-  }, 5000);
-  void timer;
+  // watchdog: redial when the host went silent (host pings every 5 s) - but never
+  // while a dial attempt is still in progress (ICE can take a few seconds)
+  setInterval(() => {
+    if (!peer || !peer.open) return;
+    const open = conn && conn.open;
+    if (open && Date.now() - lastMsg > 20000) dial();
+    else if (!open && Date.now() - dialAt > 15000) dial();
+  }, 4000);
 }
