@@ -4,7 +4,7 @@
 import Peer from 'peerjs';
 import {
   OverlayRenderer, TYPES, TYPE_ORDER, TOKENS, CANVAS_W, CANVAS_H,
-  createObject, newId, defaultConfig, normalizeConfig, demoState, emptyState, isSafeImageSrc,
+  createObject, newId, defaultConfig, normalizeConfig, demoState, emptyState, isSafeImageSrc, dartCoords, BRAND_POS,
   FONTS, FONT_LABELS, MAX_FONTS, MAX_FONT_BYTES, isSafeFontData,
 } from '../../overlay/overlay-core.js';
 import { makeT, LANGS } from './i18n.js';
@@ -61,7 +61,7 @@ let scale = 0.5;
 const ui = {};
 
 const sel = () => cfg.objects.find(o => o.id === selId) || null;
-const previewState = () => (mode === 'demo' ? demoState() : liveState);
+const previewState = () => (mode === 'demo' ? (demoLive || demoState()) : liveState);
 
 // ---------------------------------------------------------------- persistence + history
 function scheduleSave() {
@@ -98,12 +98,17 @@ function fullRefresh() { rend.setConfig(cfg); renderList(); renderProps(); drawH
 
 // ---------------------------------------------------------------- PeerJS host
 let takenTries = 0;
+const obsBuild = new Map();
 let peer = null; const conns = new Set(); let hostStatus = 'starting'; let pingTimer = null;
 function setHostStatus(s) { hostStatus = s; renderConn(); }
 function renderConn() {
   const map = { starting: ['wait', t('connStarting')], ready: ['wait', t('connReady')], err: ['bad', t('connErr')], taken: ['bad', t('connTaken')] };
   let [cls, txt] = map[hostStatus] || map.starting;
-  if (hostStatus === 'ready' && conns.size) { cls = 'ok'; txt = t('connOk', { n: conns.size }); }
+  if (hostStatus === 'ready' && conns.size) {
+    cls = 'ok'; txt = t('connOk', { n: conns.size });
+    const builds = [...conns].map(c => obsBuild.get(c) || '?');
+    if (VERSION !== '0' && builds.some(b => b !== VERSION)) { cls = 'bad'; txt = t('obsOld', { v: builds.join(', '), need: VERSION }); }
+  }
   ui.conn.className = 'chip ' + cls;
   ui.conn.replaceChildren(h('i'), txt);
 }
@@ -117,7 +122,8 @@ function startHost() {
   peer.on('open', () => { takenTries = 0; setHostStatus('ready'); });
   peer.on('connection', (c) => {
     c.on('open', () => { conns.add(c); send(c, { t: 'cfg', cfg }); send(c, { t: 'state', state: previewState() }); renderConn(); });
-    const drop = () => { conns.delete(c); renderConn(); };
+    c.on('data', (m) => { if (m && m.t === 'hello') { obsBuild.set(c, String(m.build || 'old').slice(0, 12)); renderConn(); } });
+    const drop = () => { conns.delete(c); obsBuild.delete(c); renderConn(); };
     c.on('close', drop); c.on('error', drop);
   });
   peer.on('disconnected', () => { setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 1500); });
@@ -134,7 +140,7 @@ function startHost() {
     setTimeout(() => { if (hostStatus === 'err') startHost(); }, 5000);
   });
   clearInterval(pingTimer);
-  pingTimer = setInterval(() => conns.forEach(c => send(c, { t: 'ping' })), 5000);
+  pingTimer = setInterval(() => { conns.forEach(c => send(c, { t: 'ping' })); broadcastState(); }, 5000);
 }
 
 // ---------------------------------------------------------------- misc helpers
@@ -207,9 +213,14 @@ function renderProps() {
   root.appendChild(xy);
 
   root.appendChild(h('div', { class: 'grp' }, t('appearance').toUpperCase()));
+  const dependents = new Set();
+  TYPES[o.type].props.forEach((p) => { if (p.when) Object.keys(p.when).forEach(k => dependents.add(k)); });
+  const groups = GROUPS[o.type] || GROUPS._;
   TYPES[o.type].props.forEach((p) => {
+    if (groups[p.k]) root.appendChild(h('div', { class: 'grp sub' }, t(groups[p.k]).toUpperCase()));
+    if (p.when && !Object.entries(p.when).every(([k, val]) => (val === true ? !!o.props[k] : o.props[k] === val))) return;
     const v = o.props[p.k]; const label = t('p.' + p.k);
-    const set = (val) => { o.props[p.k] = val; changed(true); };
+    const set = (val) => { o.props[p.k] = val; changed(true); if (dependents.has(p.k)) renderProps(); };
     let input;
     switch (p.t) {
       case 'bool': input = h('input', { type: 'checkbox', checked: v, onchange: (e) => set(e.target.checked) }); break;
@@ -228,10 +239,60 @@ function renderProps() {
         Object.keys(FONTS).map(k => h('option', { value: k, selected: k === v }, FONT_LABELS[k] || k)),
         cfg.fonts.map(f => h('option', { value: 'f:' + f.name, selected: ('f:' + f.name) === v }, '★ ' + f.name))); break;
       case 'url': input = imageField(p, v, set); break;
-      default: input = h('input', { type: 'text', value: v, oninput: (e) => set(e.target.value) });
+      default: input = h('input', { type: 'text', value: v, maxlength: 80, oninput: (e) => set(e.target.value) });
     }
     root.appendChild(field(label, input));
   });
+  if (o.type === 'winFx') {
+    root.appendChild(h('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' },
+      h('button', { class: 'btn pri sm', onclick: () => testFx(false) }, '▶ ' + t('testLeg')),
+      h('button', { class: 'btn sm', onclick: () => testFx(true) }, '▶ ' + t('testMatch'))));
+  }
+}
+const GROUPS = {
+  _: { layout: 'g.layout', showAvatar: 'g.show', bgColor: 'g.colors', fontSize: 'g.text', showWhen: 'g.visibility' },
+  playerCard: { seat: 'g.player', layout: 'g.layout', showAvatar: 'g.show', showCheckoutHint: 'g.hint', showThrowing: 'g.frame', bgColor: 'g.colors', fontSize: 'g.text', animScore: 'g.anim', showWhen: 'g.visibility' },
+  playerList: { direction: 'g.layout', layout: 'g.layout2', showAvatar: 'g.show', showCheckoutHint: 'g.hint', showThrowing: 'g.frame', bgColor: 'g.colors', fontSize: 'g.text', animScore: 'g.anim', showWhen: 'g.visibility' },
+  gameBar: { lines: 'g.layout', showGame: 'g.show', bgColor: 'g.colors', fontSize: 'g.text', showWhen: 'g.visibility' },
+  dartboard: { theme: 'g.colors', showBackground: 'g.boardLook', showNumbers: 'g.numbers', showDarts: 'g.darts', highlightHit: 'g.hit', animSpeed: 'g.anim', showWhen: 'g.visibility' },
+  visit: { autoScale: 'g.layout', showName: 'g.show', bgColor: 'g.colors', fontSize: 'g.text', animScore: 'g.anim', showWhen: 'g.visibility' },
+  text: { text: 'g.content', fontSize: 'g.text', bgColor: 'g.colors', showWhen: 'g.visibility' },
+  winFx: { fxStyle: 'g.style', showName: 'g.show', duration: 'g.timing', fxColor1: 'g.colors', fontSize: 'g.text', showWhen: 'g.visibility' },
+  image: { src: 'g.content', showWhen: 'g.visibility' },
+  box: { color: 'g.colors', showWhen: 'g.visibility' },
+};
+function testFx(match) {
+  if (rend) rend.playTest(match);
+  conns.forEach(c => send(c, { t: 'fx', match }));
+}
+// demo throws (preview only): lets you see score/dart/board animations without a real match
+let demoLive = null;
+const DEMO_DARTS = ['T20', 'T19', 'D12', '20', 'T18', 'D16', '5', 'T17', 'D17', 'D8', '25', 'BULL'];
+function demoStep() {
+  if (mode !== 'demo') setMode('demo');
+  if (!demoLive) demoLive = demoState();
+  const st = demoLive, pl = st.players[st.visit && st.visit.seat != null ? st.visit.seat : 0] || st.players[0];
+  const seat = st.players.indexOf(pl);
+  if (!st.visit || st.visit.darts.length >= 3) {
+    const next = (seat + 1) % st.players.length;
+    st.players.forEach((p, i) => { p.throwing = i === next; });
+    st.visit = { seat: next, name: st.players[next].name, darts: [], total: 0, busted: false };
+    return demoStepApply(st);
+  }
+  const lab = DEMO_DARTS[Math.floor(Math.random() * DEMO_DARTS.length)];
+  const pts = lab === 'BULL' ? 50 : lab === '25' ? 25 : lab[0] === 'T' ? 3 * Number(lab.slice(1)) : lab[0] === 'D' ? 2 * Number(lab.slice(1)) : Number(lab);
+  const c = dartCoords(lab);
+  st.visit.darts.push({ l: lab, p: pts, x: c.x, y: c.y });
+  st.visit.total += pts;
+  const p = st.players[st.visit.seat];
+  p.remaining = Math.max(0, p.remaining - pts);
+  p.lastDarts = st.visit.darts.map(d => d.l); p.last = st.visit.total;
+  if (p.remaining === 0) { p.legs += 1; st.players.forEach(q => { q.remaining = 501; }); st.visit.darts = []; }
+  demoStepApply(st);
+}
+function demoStepApply(st) {
+  demoLive = JSON.parse(JSON.stringify(st));
+  rend.setState(demoLive); conns.forEach(c => send(c, { t: 'state', state: demoLive }));
 }
 function imageField(p, v, set) {
   const url = h('input', { type: 'text', placeholder: t('imageUrl'), value: v.startsWith('data:') ? '' : v, oninput: (e) => { const val = e.target.value.trim(); set(isSafeImageSrc(val) ? val : ''); } });
@@ -372,7 +433,10 @@ function build() {
     h('div', { class: 'sec' }, h('h3', null, t('elements')), h('div', { class: 'addwrap' }, addBtn, menu)),
     ui.list,
     h('div', { class: 'sec' },
-      h('label', { class: 'row', style: 'margin-bottom:8px' }, h('input', { type: 'checkbox', checked: cfg.branding, onchange: (e) => { cfg.branding = e.target.checked; changed(true); } }), t('branding')),
+      h('label', { class: 'row', style: 'margin-bottom:6px' }, h('input', { type: 'checkbox', checked: cfg.branding, onchange: (e) => { cfg.branding = e.target.checked; changed(true); } }), t('branding')),
+      h('div', { class: 'row', style: 'margin-bottom:10px' }, h('span', { class: 'help', style: 'margin:0;flex:1' }, t('brandingPos')),
+        h('select', { onchange: (e) => { cfg.brandingPos = e.target.value; changed(true); } },
+          BRAND_POS.map(k => h('option', { value: k, selected: k === cfg.brandingPos }, t('pos.' + k))))),
       h('h3', null, t('fonts')), (ui.fontList = h('div')),
       h('button', { class: 'btn sm', onclick: () => ui.fontFile.click() }, '+ ' + t('addFont')),
       (ui.fontFile = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2', style: 'display:none', onchange: addFontFile })),
@@ -392,6 +456,8 @@ function build() {
     h('button', { class: mode === 'demo' ? 'on' : '', onclick: () => setMode('demo') }, t('demo')),
     h('button', { class: mode === 'live' ? 'on' : '', onclick: () => setMode('live') }, t('live')));
   ui.liveNote = h('span', { class: 'help', style: 'margin:0' });
+  const demoBtn = h('button', { class: 'btn sm pri', title: t('demoThrowHelp'), onclick: demoStep }, '▶ ' + t('demoThrow'));
+  const fxBtn = h('button', { class: 'btn sm', onclick: () => testFx(false) }, '★ ' + t('testLeg'));
   const snapCb = h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: snapOn, onchange: (e) => { snapOn = e.target.checked; } }), t('snap'));
   const frCb = h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: framesOn, onchange: (e) => { framesOn = e.target.checked; ui.wrap.classList.toggle('frames', framesOn); } }), t('frames'));
   ui.stageBox = h('div', { class: 'stage' });
@@ -399,7 +465,7 @@ function build() {
   ui.handleBox = h('div', { class: 'stage', style: 'pointer-events:auto' }, ui.handles, ui.guides);
   ui.wrap = h('div', { class: 'stagewrap' + (framesOn ? ' frames' : '') }, ui.stageBox, ui.handleBox);
   ui.viewport = h('div', { class: 'viewport', onpointerdown: (e) => { if (e.target === ui.viewport) select(null); } }, ui.wrap);
-  const center = h('div', { class: 'center' }, h('div', { class: 'bar' }, h('b', null, t('preview')), seg, snapCb, frCb, ui.liveNote),
+  const center = h('div', { class: 'center' }, h('div', { class: 'bar' }, h('b', null, t('preview')), seg, demoBtn, fxBtn, snapCb, frCb, ui.liveNote),
     ui.viewport, h('div', { class: 'note' }, t('canvasInfo')));
 
   ui.props = h('div', { class: 'right' });
