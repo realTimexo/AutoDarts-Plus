@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AutoDarts+ Overlay</title>
 <style>
@@ -15,9 +16,9 @@
 <div id="status"></div>
 <script src="vendor/peerjs.min.js"></script>
 <script type="module">
-  // cache-busting: OBS' browser caches modules aggressively; the editor adds &v=<version> to the URL
-  const v = new URLSearchParams(location.search).get('v') || '0';
-  import('./overlay.js?v=' + encodeURIComponent(v));
+  // cache-busting: OBS' browser caches modules aggressively, so every load asks for fresh files
+  window.__adoStamp = Date.now();
+  import('./overlay.js?t=' + window.__adoStamp);
 </script>
 </body>
 </html>
