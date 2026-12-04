@@ -336,28 +336,44 @@ function isSkinExcluded(img) {
 // sidesteps that entirely.
 const DART_ICON_FILL = '#F7F8FA';
 function replaceNewSiteDartIcons(svgMarkup) {
+  // The site's own (React) icon stays in the DOM but hidden; our skin is inserted right before it.
+  // Replacing the node made React and our observer fight over it, which showed up as the skin
+  // flickering between our dart and the original icon.
   let count = 0;
   document.querySelectorAll('svg').forEach(svg => {
-    if (svg.dataset.adSkin) return; // already one of ours — don't reprocess / loop
+    if (svg.dataset.adSkin) return; // one of ours — don't reprocess / loop
+    if (svg.dataset.adOrig) {
+      const sib = svg.previousElementSibling;
+      if (sib && sib.dataset && sib.dataset.adSkin) {
+        if (svg.style.display !== 'none') svg.style.setProperty('display', 'none', 'important');
+        return;
+      }
+      delete svg.dataset.adOrig; svg.style.removeProperty('display'); // skin got removed: start over
+    }
     if (!svg.querySelector('path[fill="' + DART_ICON_FILL + '"]')) return;
+    if (!svg.parentNode) return;
     const rect = svg.getBoundingClientRect();
     const newSvg = svgNodeFor(svgMarkup);
     if (!newSvg) return;
-    // Keep the original element's on-screen box so the icon doesn't blow
-    // up the layout — these live in fixed-size containers.
     const w = svg.getAttribute('width'); const h = svg.getAttribute('height');
     if (w) newSvg.setAttribute('width', w); else if (rect.width) newSvg.style.width = rect.width + 'px';
     if (h) newSvg.setAttribute('height', h); else if (rect.height) newSvg.style.height = rect.height + 'px';
     if (svg.getAttribute('class')) newSvg.setAttribute('class', svg.getAttribute('class'));
     newSvg.dataset.adSkin = '1';
-    svg.replaceWith(newSvg);
+    svg.dataset.adOrig = '1';
+    svg.parentNode.insertBefore(newSvg, svg);
+    svg.style.setProperty('display', 'none', 'important');
     count++;
   });
   return count;
 }
 
 async function injectDartSkin() {
-  const c = await loadColors(); if (!c.enabled) return;
+  const c = await loadColors();
+  // start from a clean slate so changed colours apply (and a disabled skin shows the original icons again)
+  document.querySelectorAll('svg[data-ad-skin]').forEach(n => n.remove());
+  document.querySelectorAll('svg[data-ad-orig]').forEach(n => { n.style.removeProperty('display'); delete n.dataset.adOrig; });
+  if (!c.enabled) return;
 
   const tryIt = () => {
     // Bail immediately if we've since navigated away from a match page —
@@ -390,12 +406,12 @@ async function injectDartSkin() {
       (img.closest('[class*="dart"],[id*="dart"]'))
     );
     if (dartImgs.length >= 3) {
-      dartImgs.slice(0, 3).forEach(img => { img.src = src; });
+      dartImgs.slice(0, 3).forEach(img => { if (img.src !== src) img.src = src; });
       console.log('[AutoDarts+] dart skin: applied via attribute match (' + dartImgs.length + ' images)');
       return true;
     }
     if (dartImgs.length > 0) {
-      dartImgs.forEach(img => { img.src = src; });
+      dartImgs.forEach(img => { if (img.src !== src) img.src = src; });
       console.log('[AutoDarts+] dart skin: applied via attribute match (' + dartImgs.length + ' images)');
       return true;
     }
@@ -414,7 +430,7 @@ async function injectDartSkin() {
       return ratio > 3.5 && ratio < 6.5;
     });
     if (dartShaped.length >= 3) {
-      dartShaped.forEach(img => { img.src = src; });
+      dartShaped.forEach(img => { if (img.src !== src) img.src = src; });
       console.log('[AutoDarts+] dart skin: applied via aspect-ratio match (' + dartShaped.length + ' images)');
       return true;
     }
@@ -995,6 +1011,55 @@ function clearAllPages(){
 // ─── Ranked CSS (injected once) ───────────────────────────────────
 if(!document.getElementById('adr-styles')){const s=document.createElement('style');s.id='adr-styles';s.textContent='@keyframes adrSlideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}@keyframes adrPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}@keyframes adrDot{0%,100%{opacity:1}50%{opacity:.3}}';document.head.appendChild(s);}
 
+
+// ─── Shared look & motion for every AutoDarts+ page ───────────────
+if(!document.getElementById('adt-global-css')){
+  const g=document.createElement('style');g.id='adt-global-css';
+  g.textContent=[
+    '@keyframes adtPageIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}',
+    '@keyframes adtCardIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}',
+    '@keyframes adtFloatIn{from{opacity:0;transform:translateY(20px) scale(.9)}to{opacity:1;transform:none}}',
+    '#adt-hub,#adt-cust,#adt-tourn,#adt-shortcuts,#adt-ai-coach,#adt-streamer,#adr-page{animation:adtPageIn .38s cubic-bezier(.2,.7,.2,1) both;}',
+    '#adt-hub h1,#adt-cust h1,#adt-tourn h1,#adt-shortcuts h1,#adt-ai-coach h1,#adt-streamer h1,#adr-page h1{font-size:1.5rem!important;font-weight:800!important;letter-spacing:-.01em;margin:0;}',
+    '[id^="adt-c-"]{animation:adtCardIn .45s cubic-bezier(.2,.7,.2,1) both;transition:transform .2s cubic-bezier(.2,.7,.2,1),box-shadow .2s,background .18s,border-color .18s!important;}',
+    '[id^="adt-c-"]:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.35);}',
+    '.adt-card:hover{border-color:var(--hv,rgba(255,255,255,.25))!important;background:rgba(255,255,255,.07)!important;}',
+    '[id^="adt-c-"]:active{transform:translateY(-1px) scale(.995);}',
+    '[id^="adt-c-"]:nth-child(2){animation-delay:.04s}[id^="adt-c-"]:nth-child(3){animation-delay:.08s}[id^="adt-c-"]:nth-child(4){animation-delay:.12s}[id^="adt-c-"]:nth-child(5){animation-delay:.16s}[id^="adt-c-"]:nth-child(6){animation-delay:.2s}[id^="adt-c-"]:nth-child(7){animation-delay:.24s}[id^="adt-c-"]:nth-child(8){animation-delay:.28s}',
+    '#adt-plus-float{animation:adtFloatIn .4s cubic-bezier(.2,.7,.2,1) both;transition:transform .18s,box-shadow .18s;}#adt-plus-float:hover{transform:translateY(-2px);}',
+    '@media (prefers-reduced-motion:reduce){#adt-hub,#adt-cust,#adt-tourn,#adt-shortcuts,#adt-ai-coach,#adt-streamer,#adr-page,[id^="adt-c-"]{animation:none!important;}}'
+  ].join('');
+  document.head.appendChild(g);
+}
+
+// ─── Browser tab title while an AutoDarts+ page is open ───────────
+let _siteTitle=null,_titleActive=false,_titleObs=null;
+function plusTitleFor(path){
+  const t=T();
+  const map=[[CUSTOMIZE_PATH,t.custTitle],[RANKED_PATH,t.rankedTitle],[TOURNEY_PATH,t.tournTitle],[SHORTCUTS_PATH,t.scHubTitle],[AI_COACH_PATH,t.aiHubTitle],[STREAMER_PATH,t.strHubTitle]];
+  for(const [pp,name] of map){ if(path.startsWith(pp)) return 'AutoDarts + · '+name; }
+  return 'AutoDarts +';
+}
+function applyPlusTitle(){
+  try{
+    const on=location.pathname.startsWith(PLUS_PATH);
+    if(!on){
+      if(_titleActive){ _titleActive=false; if(_siteTitle) document.title=_siteTitle; }
+      else if(!/^AutoDarts \+/.test(document.title)) _siteTitle=document.title;
+      return;
+    }
+    if(!_titleActive){ _titleActive=true; if(!/^AutoDarts \+/.test(document.title)) _siteTitle=document.title; }
+    const want=plusTitleFor(location.pathname);
+    if(document.title!==want) document.title=want;
+  }catch(e){}
+}
+function watchTitle(){
+  if(_titleObs) return;
+  const tt=document.querySelector('title'); if(!tt) return;
+  _titleObs=new MutationObserver(applyPlusTitle);
+  _titleObs.observe(tt,{childList:true,characterData:true,subtree:true});
+}
+
 // ─── Ranked modal ─────────────────────────────────────────────────
 function showRankedModal(opts){
   document.getElementById('adr-modal')?.remove();
@@ -1281,8 +1346,7 @@ async function runImport(json, logEl){
 const PLUS_ICON=`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>`;
 
 function hubCard(id,icon,ibg,ibrd,hvr,title,desc){
-  return `<div id="${id}" style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:1.35rem;cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:1.15rem;" onmouseover="this.style.background='rgba(255,255,255,.07)';this.style.borderColor='${hvr}'" onmouseout="this.style.background='rgba(255,255,255,.04)';this.style.borderColor='rgba(255,255,255,.08)'"><div style="width:48px;height:48px;background:${ibg};border:1px solid ${ibrd};border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${icon}</div><div style="flex:1;min-width:0;"><div style="font-size:1rem;font-weight:700;margin-bottom:.25rem;">${title}</div><div style="font-size:.77rem;color:rgba(255,255,255,.4);line-height:1.55;">${desc}</div></div><svg width="16" height="16" viewBox="0 0 24 24" fill="rgba(255,255,255,.2)"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></div>`;
-}
+  return `<div id="${id}" class="adt-card" style="--hv:${hvr};background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:1.35rem;cursor:pointer;display:flex;align-items:center;gap:1.15rem;"><div style="width:48px;height:48px;background:${ibg};border:1px solid ${ibrd};border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${icon}</div><div style="flex:1;min-width:0;"><div style="font-size:1rem;font-weight:700;margin-bottom:.25rem;">${title}</div><div style="font-size:.77rem;color:rgba(255,255,255,.4);line-height:1.55;">${desc}</div></div><svg width="16" height="16" viewBox="0 0 24 24" fill="rgba(255,255,255,.2)"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg></div>`;}
 
 function renderHubPage(){
   clearAllPages();const mc=getMain();if(!mc)return;hideMain();
@@ -2017,11 +2081,13 @@ async function main(){
       else if(initialHref.includes(PLUS_PATH)) safeRender(renderHubPage);
     }
 
+    watchTitle(); applyPlusTitle();
     await injectSidebar(); // starts Observer — keeps button alive across navigations
     installShortcutListener();
 
     watchUrl(async url=>{
       try{window.adLive&&window.adLive.onUrl();}catch(e){}
+      watchTitle(); applyPlusTitle();
       const m=await waitFor(MAIN_CONTENT_SELECTORS,5000).catch(()=>null);
       if(!m)return;
       if(url.includes(CUSTOMIZE_PATH)) safeRender(async()=>{liveColors=await loadColors();renderCustomizePage();});
