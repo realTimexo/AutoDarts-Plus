@@ -26,6 +26,23 @@
 
   const MODE = { Straight: 'S', Double: 'D', Master: 'M', Open: 'O' };
 
+  // REST and WebSocket frames do not share one shape: flatten a nested `state` object and
+  // only accept data that really carries the per-player scores (never overwrite good data with zeros).
+  function flatten(m) {
+    if (!m || typeof m !== 'object') return m;
+    if (m.state && typeof m.state === 'object' && !Array.isArray(m.state)) {
+      const o = Object.assign({}, m, m.state);
+      if (Array.isArray(m.players) && m.players.length) o.players = m.players;
+      if (m.settings) o.settings = m.settings;
+      if (m.id) o.id = m.id;
+      return o;
+    }
+    return m;
+  }
+  function usable(m) {
+    return !!(m && Array.isArray(m.players) && m.players.length && Array.isArray(m.gameScores) && m.gameScores.length >= m.players.length);
+  }
+
   function build(m) {
     const players = (Array.isArray(m.players) ? m.players : []).map((p, i) => ({ p, i }))
       .sort((a, b) => num(a.p && a.p.index, a.i) - num(b.p && b.p.index, b.i));
@@ -79,7 +96,7 @@
         total: d.reduce((a, b) => a + b.p, 0), busted: !!liveTurn.busted };
     }
     return {
-      v: 1, active: true, matchId: str(m.id, 60), variant, game, base, inMode: inM, outMode: outM,
+      v: 1, active: true, matchId: str(m.id, 60), variant, game, gameName: variant === 'X01' ? 'X01 ' + base : variant, base, inMode: inM, outMode: outM,
       leg: num(m.leg, 0), set: num(m.set, 0), legsToWin, setsToWin, finished, players: out, visit, ts: Date.now(),
     };
   }
@@ -111,24 +128,34 @@
       let tok = window._adToken;
       for (let i = 0; waitToken && i < 40 && !tok; i++) { await new Promise(r => setTimeout(r, 500)); tok = window._adToken; }
       if (!tok || idInUrl() !== id) return;
-      const api = window._AD_API || 'https://api.autodarts.com';
-      const r = await fetch(api + '/gs/v0/matches/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + tok } });
-      if (!r.ok) { console.debug('[AutoDarts+] live: match fetch', r.status); return; }
-      const m = await r.json();
-      if (!m || typeof m !== 'object' || (m.id && m.id !== id) || idInUrl() !== id) return;
-      if (Date.now() - lastFrameAt < 3000) return; // a fresher live frame arrived meanwhile
+      const api = 'https://' + location.hostname.replace(/^play(-v1)?/, 'api');
+      const get = async (path) => {
+        const r = await fetch(api + path, { headers: { Authorization: 'Bearer ' + tok } });
+        if (!r.ok) { console.debug('[AutoDarts+] live: fetch', path, r.status); return null; }
+        return r.json();
+      };
+      const base = '/gs/v0/matches/' + encodeURIComponent(id);
+      let m = flatten(await get(base));
+      if (!usable(m)) { // some deployments keep the running state on a separate endpoint
+        const s2 = await get(base + '/state');
+        if (s2) m = flatten(Object.assign({}, m || {}, s2));
+      }
+      if (idInUrl() !== id) return;
+      if (gotFrame) return; // live frames always win over REST
+      if (!usable(m)) { console.debug('[AutoDarts+] live: REST data not usable, waiting for the live frame'); return; }
       if (!m.id) m.id = id;
       currentId = id; schedule(build(m));
     } catch (e) { console.debug('[AutoDarts+] live: fetch/build failed', e && e.message); } finally { polling = false; }
   }
   setInterval(() => {
     const id = idInUrl();
-    if (id && Date.now() - lastFrameAt > 4000) pollOnce(id, false);
+    if (id && !gotFrame) pollOnce(id, false);
   }, 2500);
 
   window.addEventListener('message', (ev) => {
     if (ev.source !== window || !ev.data || ev.data.source !== 'adplus-ws' || !ev.data.match) return;
-    const m = ev.data.match;
+    const m = flatten(ev.data.match);
+    if (!usable(m)) return;
     const urlId = idInUrl();
     if (urlId && m.id !== urlId) return;
     try { currentId = m.id; gotFrame = true; lastFrameAt = Date.now(); schedule(build(m)); } catch (e) { console.debug('[AutoDarts+] live: build failed', e && e.message); }
