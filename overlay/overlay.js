@@ -2,8 +2,10 @@
 // window and renders exactly what the editor shows. URL: ?r=<room>[&demo=1][&status=1][&lang=de]
 
 const q = new URLSearchParams(location.search);
-const { OverlayRenderer, normalizeConfig, defaultConfig, demoState, emptyState } =
-  await import('./overlay-core.js?v=' + encodeURIComponent(q.get('v') || '0'));
+// always load the newest module: the stamp changes on every page load, so OBS can never serve an old cached copy
+const stamp = window.__adoStamp || Date.now();
+const { OverlayRenderer, normalizeConfig, defaultConfig, demoState, OVERLAY_BUILD } =
+  await import('./overlay-core.js?t=' + stamp);
 const room = (q.get('r') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
 const stage = document.getElementById('stage');
 const statusEl = document.getElementById('status');
@@ -32,14 +34,15 @@ if (q.get('demo') === '1') {
     dialAt = Date.now();
     const c = peer.connect('adplus-' + room, { reliable: true, serialization: 'json' });
     conn = c;
-    c.on('open', () => { lastMsg = Date.now(); setStatus('connected'); c.send({ t: 'hello' }); });
+    c.on('open', () => { lastMsg = Date.now(); setStatus('connected · overlay ' + OVERLAY_BUILD); c.send({ t: 'hello', build: OVERLAY_BUILD }); });
     c.on('data', (m) => {
       if (!m || typeof m !== 'object') return;
       lastMsg = Date.now();
       if (m.t === 'cfg') rend.setConfig(normalizeConfig(m.cfg));
       else if (m.t === 'state') rend.setState(m.state);
+      else if (m.t === 'fx') rend.playTest(!!m.match);
     });
-    const lost = () => { if (conn === c) { setStatus('waiting for editor…'); rend.setState(emptyState()); setTimeout(() => { if (conn === c) dial(); }, 2000); } };
+    const lost = () => { if (conn === c) { setStatus('waiting for editor…'); setTimeout(() => { if (conn === c) dial(); }, 2000); } };
     c.on('close', lost); c.on('error', lost);
   };
   const start = () => {
