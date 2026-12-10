@@ -19,6 +19,9 @@ const SHORTCUTS_PATH = '/autodarts-plus/shortcuts';
 const AI_COACH_PATH  = '/autodarts-plus/ai-coach';
 const STREAMER_PATH  = '/autodarts-plus/streamer';
 const DONATE_URL     = 'https://timexo.gumroad.com/coffee';
+const DONATE_PAYPAL_URL = 'https://www.paypal.com/donate/?hosted_button_id=38GT8LH75W4GU';
+const SOURCE_URL     = 'https://github.com/realTimexo/AutoDarts-Plus';
+const DONATE_STATE_KEY = 'adtDonateState'; // { done:true } once the user says they already supported
 const TOURNEY_DIV_ID = 'autodarts-tools-config';
 const STORE_LINKS = {
   edge:    'https://microsoftedge.microsoft.com/addons/detail/autodarts-/emckdnomcmmjiimehoiakppgmmcfagdn',
@@ -41,6 +44,17 @@ function T() {
             scCalibrateDesc: 'Triggers auto-calibration on your local board software.',
             scListening: 'Press a key… (Esc to cancel)',
             plusTagline: 'Enhanced features for autodarts.io / autodarts.com',
+            donTitle: 'Keep AutoDarts + free & growing',
+            donBody: 'AutoDarts + is built by one developer in his free time. If it makes your games better, a small donation pays for new features, bug fixes, testing and hosting of the overlay.',
+            donT1: 'Open source – the full code is public on GitHub, anyone can check it',
+            donT2: 'No ads, no analytics, no tracking by the developer',
+            donT3: 'Safe checkout via PayPal or Gumroad – your payment details are never shown to me',
+            donT4: 'Every donation goes into new features, fixes and hosting',
+            donPaypal: 'Donate with PayPal', donCoffee: 'Buy me a coffee',
+            donAny: 'Any amount helps – even the price of a coffee. One-time, no subscription.',
+            donDone: 'I already supported ♥', donSource: 'View source code',
+            donThanks: 'Thank you for supporting AutoDarts + ♥ You make new features possible!',
+            donThanksUndo: 'Show again',
             donate: 'Donate',
             custTitle: 'Customize Darts',
             custDesc: 'Change the color and look of your dart arrows during matches. Per-part colors and custom SVG support.',
@@ -83,6 +97,11 @@ function T() {
             logTournSkipped: 'Local Tournaments — not present in file, skipped',
             logCustImported: 'Customize Darts imported — Enabled: {enabled}, Blend: {blend}, Custom SVG: {svg}',
             logCustSkipped: 'Customize Darts — not present in file, skipped',
+            logStrExported: 'Streamer Editor (overlay) — {n} element(s), {f} custom font(s)',
+            logStrNoData: 'Streamer Editor — no saved overlay layout found',
+            logStrImported: 'Streamer Editor imported — {n} element(s). Re-open the editor window to see it.',
+            logStrSkipped: 'Streamer Editor — not present in file, skipped',
+            logStrInvalid: 'Streamer Editor — layout in file is invalid, skipped',
             exportTitleAnalyzing: 'Export — Analyzing data...',
             exportTitleDone: 'Export complete',
             downloadJson: 'Download JSON',
@@ -101,6 +120,17 @@ function T() {
             scCalibrateDesc: 'Startet die Auto-Kalibrierung auf deiner lokalen Board-Software.',
             scListening: 'Taste drücken… (Esc zum Abbrechen)',
             plusTagline: 'Erweiterte Funktionen für autodarts.io / autodarts.com',
+            donTitle: 'Hilf mit, dass AutoDarts + kostenlos bleibt & wächst',
+            donBody: 'AutoDarts + wird von einem einzelnen Entwickler in seiner Freizeit gebaut. Wenn es deine Spiele besser macht, finanziert eine kleine Spende neue Funktionen, Fehlerbehebungen, Tests und das Hosting des Overlays.',
+            donT1: 'Open Source – der komplette Code ist öffentlich auf GitHub, jeder kann ihn prüfen',
+            donT2: 'Keine Werbung, keine Analyse-Tools, kein Tracking durch den Entwickler',
+            donT3: 'Sicher bezahlen über PayPal oder Gumroad – deine Zahlungsdaten sehe ich nie',
+            donT4: 'Jede Spende fließt in neue Funktionen, Fixes und Hosting',
+            donPaypal: 'Mit PayPal spenden', donCoffee: 'Einen Kaffee spendieren',
+            donAny: 'Jeder Betrag hilft – auch schon der Preis eines Kaffees. Einmalig, kein Abo.',
+            donDone: 'Ich habe schon unterstützt ♥', donSource: 'Quellcode ansehen',
+            donThanks: 'Danke, dass du AutoDarts + unterstützt ♥ Du machst neue Funktionen möglich!',
+            donThanksUndo: 'Wieder anzeigen',
             donate: 'Spenden',
             custTitle: 'Darts anpassen',
             custDesc: 'Ändere Farbe und Aussehen deiner Dart-Pfeile während des Matches. Farben pro Teil und eigene SVGs möglich.',
@@ -143,6 +173,11 @@ function T() {
             logTournSkipped: 'Lokale Turniere — nicht in Datei vorhanden, übersprungen',
             logCustImported: 'Customize Darts importiert — Enabled: {enabled}, Blend: {blend}, Custom SVG: {svg}',
             logCustSkipped: 'Customize Darts — nicht in Datei vorhanden, übersprungen',
+            logStrExported: 'Streamer-Editor (Overlay) — {n} Element(e), {f} eigene Schriftart(en)',
+            logStrNoData: 'Streamer-Editor — kein gespeichertes Overlay-Layout gefunden',
+            logStrImported: 'Streamer-Editor importiert — {n} Element(e). Öffne das Editor-Fenster neu, um es zu sehen.',
+            logStrSkipped: 'Streamer-Editor — nicht in Datei vorhanden, übersprungen',
+            logStrInvalid: 'Streamer-Editor — Layout in der Datei ist ungültig, übersprungen',
             exportTitleAnalyzing: 'Export — Analysiere Daten...',
             exportTitleDone: 'Export abgeschlossen',
             downloadJson: 'JSON herunterladen',
@@ -161,6 +196,17 @@ function T() {
             scCalibrateDesc: 'Start automatische kalibratie op je lokale boardsoftware.',
             scListening: 'Druk op een toets… (Esc om te annuleren)',
             plusTagline: 'Uitgebreide functies voor autodarts.io / autodarts.com',
+            donTitle: 'Help AutoDarts + gratis te houden en te laten groeien',
+            donBody: 'AutoDarts + wordt door één ontwikkelaar in zijn vrije tijd gemaakt. Maakt het je potjes beter, dan betaalt een kleine donatie nieuwe functies, bugfixes, tests en de hosting van de overlay.',
+            donT1: 'Open source – de volledige code staat openbaar op GitHub, iedereen kan hem controleren',
+            donT2: 'Geen advertenties, geen analyse-tools, geen tracking door de ontwikkelaar',
+            donT3: 'Veilig betalen via PayPal of Gumroad – je betaalgegevens zie ik nooit',
+            donT4: 'Elke donatie gaat naar nieuwe functies, fixes en hosting',
+            donPaypal: 'Doneer met PayPal', donCoffee: 'Trakteer me op een koffie',
+            donAny: 'Elk bedrag helpt – zelfs de prijs van een koffie. Eenmalig, geen abonnement.',
+            donDone: 'Ik heb al gesteund ♥', donSource: 'Broncode bekijken',
+            donThanks: 'Bedankt voor je steun aan AutoDarts + ♥ Jij maakt nieuwe functies mogelijk!',
+            donThanksUndo: 'Weer tonen',
             donate: 'Doneren',
             custTitle: 'Darts aanpassen',
             custDesc: 'Verander de kleur en het uiterlijk van je dartpijlen tijdens wedstrijden. Kleuren per onderdeel en eigen SVG mogelijk.',
@@ -203,6 +249,11 @@ function T() {
             logTournSkipped: 'Lokale Toernooien — niet aanwezig in bestand, overgeslagen',
             logCustImported: 'Darts aanpassen geïmporteerd — Ingeschakeld: {enabled}, Verloop: {blend}, Eigen SVG: {svg}',
             logCustSkipped: 'Darts aanpassen — niet aanwezig in bestand, overgeslagen',
+            logStrExported: 'Streamer-editor (overlay) — {n} element(en), {f} eigen lettertype(n)',
+            logStrNoData: 'Streamer-editor — geen opgeslagen overlay-indeling gevonden',
+            logStrImported: 'Streamer-editor geïmporteerd — {n} element(en). Open het editorvenster opnieuw om het te zien.',
+            logStrSkipped: 'Streamer-editor — niet aanwezig in bestand, overgeslagen',
+            logStrInvalid: 'Streamer-editor — indeling in bestand is ongeldig, overgeslagen',
             exportTitleAnalyzing: 'Exporteren — Gegevens analyseren...',
             exportTitleDone: 'Exporteren voltooid',
             downloadJson: 'JSON downloaden',
@@ -353,6 +404,8 @@ function replaceNewSiteDartIcons(svgMarkup) {
     if (!svg.querySelector('path[fill="' + DART_ICON_FILL + '"]')) return;
     if (!svg.parentNode) return;
     const rect = svg.getBoundingClientRect();
+    // never touch large drawings such as the dartboard itself - only small dart icons
+    if (rect.width > 260 || rect.height > 260 || svg.querySelectorAll('path').length > 24) return;
     const newSvg = svgNodeFor(svgMarkup);
     if (!newSvg) return;
     const w = svg.getAttribute('width'); const h = svg.getAttribute('height');
@@ -999,8 +1052,19 @@ function waitFor(sel,ms=15000){
 }
 const getMain=()=>firstMatch(MAIN_CONTENT_SELECTORS);
 // hideMain knows ALL our prefixes — never accidentally hides dart skin or active pages
-function hideMain(){const m=getMain();if(!m)return;Array.from(m.children).forEach(c=>{const id=c.id||'';if(!id.startsWith('adt-')&&!id.startsWith('adr-')&&id!==TOURNEY_DIV_ID)c.style.display='none';});}
-function showMain(){const m=getMain();if(!m)return;Array.from(m.children).forEach(c=>c.style.display='');}
+// IMPORTANT: showMain() must only undo what hideMain() did. It used to reset
+// style.display on EVERY child of <main> on every navigation (clearAllPages
+// runs on each URL change) - that wiped inline display values the site itself
+// had set (e.g. hidden board/view panels on the match page), which made the
+// dartboard layout jump back to its default. We now remember exactly which
+// elements we hid (and their previous inline value) and restore only those.
+function hideMain(){const m=getMain();if(!m)return;Array.from(m.children).forEach(c=>{const id=c.id||'';if(!id.startsWith('adt-')&&!id.startsWith('adr-')&&id!==TOURNEY_DIV_ID){if(c.dataset.adtHid!=='1'){c.dataset.adtHid='1';c.dataset.adtPrevDisplay=c.style.display||'';}c.style.display='none';}});}
+function showMain(){
+  document.querySelectorAll('[data-adt-hid="1"]').forEach(c=>{
+    c.style.display=c.dataset.adtPrevDisplay||'';
+    delete c.dataset.adtHid;delete c.dataset.adtPrevDisplay;
+  });
+}
 function clearAllPages(){
   ['adt-hub','adt-cust','adt-tourn','adr-page','adt-shortcuts','adt-ai-coach','adt-streamer','adr-ai-widget','adr-ai-panel'].forEach(id=>document.getElementById(id)?.remove());
   document.getElementById('adt-picker')?.remove();
@@ -1194,6 +1258,7 @@ const updatePreview=()=>{setSvgInto(document.getElementById('adt-prev'),buildSvg
 
 // ─── Import / Export ──────────────────────────────────────────────
 const TOURNEY_KEY = 'ad_local_tourney';
+const STREAMER_CFG_KEY = 'adStreamerCfg'; // layout saved by the Streamer Editor (src/streamer/editor.js)
 
 // Fills {name} style placeholders in a translated template string, e.g.
 // fmt(t.logRankedStats, {rank:'Gold', pct:42}).
@@ -1273,6 +1338,15 @@ async function runExport(logEl){
     addLog(logEl, t.logCustNoData, 'warn');
   }
 
+  // ── Streamer Editor (OBS overlay layout) ──
+  const sc = await new Promise(res => chrome.storage.local.get(STREAMER_CFG_KEY, d => res(d && d[STREAMER_CFG_KEY])));
+  if(sc && typeof sc==='object' && Array.isArray(sc.objects) && sc.objects.length){
+    out.streamerEditor = sc; // objects, fonts, credit position / language
+    addLog(logEl, fmt(t.logStrExported, {n:sc.objects.length, f:Array.isArray(sc.fonts)?sc.fonts.length:0}), 'ok');
+  } else {
+    addLog(logEl, t.logStrNoData, 'warn');
+  }
+
   return out;
 }
 
@@ -1339,7 +1413,61 @@ async function runImport(json, logEl){
     anyImported = true;
   } else { addLog(logEl, t.logCustSkipped, 'warn'); }
 
+  // ── Streamer Editor ──
+  // The editor runs every layout through its own normalizeConfig() when it
+  // opens, so only the rough shape / size is checked here.
+  if(data.streamerEditor){
+    const se = data.streamerEditor;
+    let tooBig = false;
+    try { tooBig = JSON.stringify(se).length > 4*1024*1024; } catch(e){ tooBig = true; }
+    if(se && typeof se==='object' && Array.isArray(se.objects) && se.objects.length && se.objects.length<=60 && !tooBig){
+      await new Promise(res => chrome.storage.local.set({[STREAMER_CFG_KEY]: se}, res));
+      addLog(logEl, fmt(t.logStrImported, {n:se.objects.length}), 'ok');
+      anyImported = true;
+    } else { addLog(logEl, t.logStrInvalid, 'warn'); }
+  } else { addLog(logEl, t.logStrSkipped, 'warn'); }
+
   return anyImported;
+}
+
+
+// ─── Support / donation card ──────────────────────────────────────
+// Goal: make donating feel safe and worthwhile. It states plainly what the
+// money is for, what the user does NOT have to worry about (ads, tracking,
+// payment data) and links to the public source code so the claims can be
+// checked. If someone says "I already supported" the big card collapses into
+// a small thank-you line (and can be shown again).
+const loadDonateState=()=>new Promise(r=>chrome.storage.local.get(DONATE_STATE_KEY,d=>r(d[DONATE_STATE_KEY]||{})));
+const saveDonateState=v=>new Promise(r=>chrome.storage.local.set({[DONATE_STATE_KEY]:v},r));
+async function renderSupportCard(host){
+  if(!host) return;
+  const t=T(), st=await loadDonateState();
+  if(!host.isConnected) return;
+  const heart='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/></svg>';
+  const check='<svg width="13" height="13" viewBox="0 0 24 24" fill="#68d391" style="flex-shrink:0;margin-top:2px"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+  if(st.done){
+    host.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;padding:.7rem 1rem;border-radius:12px;background:rgba(252,129,74,.07);border:1px solid rgba(252,129,74,.18);font-size:.74rem;color:rgba(255,255,255,.7);"><span style="display:flex;align-items:center;gap:.5rem;"><span style="color:#fc8181;display:inline-flex;">${heart}</span>${t.donThanks}</span><button id="adt-don-undo" style="background:none;border:none;color:rgba(255,255,255,.4);font-size:.68rem;cursor:pointer;text-decoration:underline;font-family:${FONT};">${t.donThanksUndo}</button></div>`;
+    host.querySelector('#adt-don-undo').onclick=async()=>{await saveDonateState({});renderSupportCard(host);};
+    return;
+  }
+  const btn='display:inline-flex;align-items:center;gap:.45rem;border-radius:10px;padding:.6rem 1.05rem;font-size:.8rem;font-weight:700;text-decoration:none;font-family:'+FONT+';transition:transform .12s,filter .12s;';
+  host.innerHTML=`<div style="border-radius:16px;padding:1.25rem 1.3rem;background:linear-gradient(135deg,rgba(252,129,74,.14),rgba(236,72,153,.08));border:1px solid rgba(252,129,74,.3);">
+    <div style="display:flex;align-items:center;gap:.55rem;margin-bottom:.45rem;"><span style="color:#fc8181;display:inline-flex;">${heart}</span><h2 style="margin:0;font-size:1rem;font-weight:800;">${t.donTitle}</h2></div>
+    <p style="margin:0 0 .85rem;font-size:.78rem;line-height:1.6;color:rgba(255,255,255,.72);">${t.donBody}</p>
+    <ul style="list-style:none;margin:0 0 1rem;padding:0;display:flex;flex-direction:column;gap:.4rem;font-size:.74rem;color:rgba(255,255,255,.82);">
+      ${[t.donT1,t.donT2,t.donT3,t.donT4].map(x=>`<li style="display:flex;gap:.5rem;align-items:flex-start;line-height:1.45;">${check}<span>${x}</span></li>`).join('')}
+    </ul>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;">
+      <a href="${DONATE_PAYPAL_URL}" target="_blank" rel="noopener noreferrer" style="${btn}background:#ffc439;color:#111;border:1px solid #e6ac1f;" onmouseover="this.style.filter='brightness(1.06)';this.style.transform='translateY(-1px)'" onmouseout="this.style.filter='';this.style.transform=''">${heart}${t.donPaypal}</a>
+      <a href="${DONATE_URL}" target="_blank" rel="noopener noreferrer" style="${btn}background:rgba(252,129,74,.18);color:#ffb08a;border:1px solid rgba(252,129,74,.45);" onmouseover="this.style.filter='brightness(1.15)';this.style.transform='translateY(-1px)'" onmouseout="this.style.filter='';this.style.transform=''">☕ ${t.donCoffee}</a>
+      <a href="${SOURCE_URL}" target="_blank" rel="noopener noreferrer" style="color:rgba(255,255,255,.5);font-size:.7rem;text-decoration:underline;font-family:${FONT};">${t.donSource}</a>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-top:.85rem;">
+      <span style="font-size:.68rem;color:rgba(255,255,255,.45);">${t.donAny}</span>
+      <button id="adt-don-done" style="background:none;border:none;color:rgba(255,255,255,.4);font-size:.68rem;cursor:pointer;text-decoration:underline;font-family:${FONT};">${t.donDone}</button>
+    </div>
+  </div>`;
+  host.querySelector('#adt-don-done').onclick=async()=>{await saveDonateState({done:true,at:Date.now()});renderSupportCard(host);};
 }
 
 // ─── Hub ──────────────────────────────────────────────────────────
@@ -1380,6 +1508,9 @@ function renderHubPage(){
     ${hubCard('adt-c-ai',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(255,255,255,.9)"><path d="M12 2a9 9 0 0 0-9 9c0 3.5 2 6.5 5 8v2h8v-2c3-1.5 5-4.5 5-8a9 9 0 0 0-9-9zm-1 17v-1h2v1h-2zm5-8.5c0 1.9-1 3.5-2.5 4.5l-.5.3V17h-4v-1.7l-.5-.3C7 14 6 12.4 6 10.5 6 7.5 8.5 5 11.5 5h1C15.5 5 18 7.5 18 10.5z"/></svg>`,'linear-gradient(135deg,rgba(129,140,248,.22),rgba(99,179,237,.1))','rgba(129,140,248,.3)','rgba(129,140,248,.35)',t.aiHubTitle,t.aiHubDesc)}
     ${hubCard('adt-c-streamer',`<svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(45,212,191,.95)"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></svg>`,'linear-gradient(135deg,rgba(45,212,191,.22),rgba(14,165,233,.22))','rgba(45,212,191,.35)','rgba(45,212,191,.4)',t.strHubTitle,t.strHubDesc)}
 
+
+    <!-- Support / donation -->
+    <div id="adt-support"></div>
     <!-- Import / Export row -->
     <div style="display:flex;gap:.7rem;flex-wrap:wrap;">
       <button id="adt-hub-export" style="${btnBase}background:rgba(99,179,237,.1);border-color:rgba(99,179,237,.25);color:rgba(99,179,237,.9);flex:1;" onmouseover="this.style.background='rgba(99,179,237,.2)'" onmouseout="this.style.background='rgba(99,179,237,.1)'"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>${t.exportBtn}</button>
@@ -1404,6 +1535,7 @@ function renderHubPage(){
   pg.querySelector('#adt-c-shortcuts').onclick=()=>{history.pushState(null,'',SHORTCUTS_PATH);renderShortcutsPage();};
   pg.querySelector('#adt-c-ai').onclick=()=>{history.pushState(null,'',AI_COACH_PATH);safeRender(renderAiCoachPage);};
   pg.querySelector('#adt-c-streamer').onclick=()=>{history.pushState(null,'',STREAMER_PATH);renderStreamerPage();};
+  renderSupportCard(pg.querySelector('#adt-support'));
 
   // ── Update banner ──
   // Populated from chrome.storage.local (written by src/core/background.js,
@@ -2004,8 +2136,14 @@ function buildNavButton(nav){
 // something to fix (nav present + button missing/detached, or a legacy
 // button whose icon/label needs to react to a sidebar resize). No
 // waiting, no promises, so ticks can never pile up on top of each other.
+// A live match runs in a fullscreen view that has no site navigation. Anything
+// we would "find" there is part of the match UI (board / controls), and putting
+// a link into it - or re-checking it every tick - disturbs the page's own
+// rendering (this is what reset the dartboard layout). So: hands off.
+const isLiveMatchPath=()=>/^\/matches(\/|$)/.test(location.pathname);
 function maintainSidebarButton(){
   if(_sidebarBusy) return;
+  if(isLiveMatchPath()) return;
   const nav=firstMatch(MAIN_NAV_SELECTORS);
   if(!nav){
     // No navigation found at all (redesign we don't know yet): keep the
@@ -2031,8 +2169,10 @@ function maintainSidebarButton(){
 
 async function injectSidebar(){
   try{
-    const nav=await waitFor(MAIN_NAV_SELECTORS,15000);
-    buildNavButton(nav);
+    if(!isLiveMatchPath()){
+      const nav=await waitFor(MAIN_NAV_SELECTORS,15000);
+      if(!isLiveMatchPath()) buildNavButton(nav);
+    }
   }catch(e){console.error('[AutoDarts+] Sidebar inject failed',e&&e.message);_navMissing=true;}
   if(!_sidebarWatchdog) _sidebarWatchdog=setInterval(maintainSidebarButton,1500);
 }

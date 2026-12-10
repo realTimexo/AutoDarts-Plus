@@ -116,7 +116,7 @@ const EXTRA_EN = {
   'g.layout': 'Layout', 'g.layout2': 'Card layout', 'g.show': 'Show', 'g.hint': 'Checkout suggestion', 'g.frame': 'Active player', 'g.colors': 'Colours', 'g.text': 'Text', 'g.anim': 'Animations',
   'g.visibility': 'Visibility', 'g.player': 'Player', 'g.boardLook': 'Board', 'g.numbers': 'Numbers', 'g.darts': 'Darts', 'g.hit': 'Hit field', 'g.content': 'Content', 'g.style': 'Style', 'g.timing': 'Timing',
   'pos.bl': 'Bottom left', 'pos.br': 'Bottom right', 'pos.tl': 'Top left', 'pos.tr': 'Top right',
-  branding: 'Show credit (advertisement + logo)', brandingPos: 'Credit position',
+  branding: 'Show credit (advertisement + logo)', brandingPos: 'Credit position', brandingLang: 'Language of the ad label', brandingLangAuto: 'Automatic (overlay language)',
   testLeg: 'Test game shot', testMatch: 'Test match win', demoThrow: 'Demo throw', demoThrowHelp: 'Simulates a dart so you can see the animations (preview only)',
 };
 const EXTRA_DE = {
@@ -148,13 +148,14 @@ const EXTRA_DE = {
   'g.layout': 'Layout', 'g.layout2': 'Karten-Layout', 'g.show': 'Anzeigen', 'g.hint': 'Checkout-Vorschlag', 'g.frame': 'Aktiver Spieler', 'g.colors': 'Farben', 'g.text': 'Text', 'g.anim': 'Animationen',
   'g.visibility': 'Sichtbarkeit', 'g.player': 'Spieler', 'g.boardLook': 'Board', 'g.numbers': 'Zahlen', 'g.darts': 'Darts', 'g.hit': 'Trefferfeld', 'g.content': 'Inhalt', 'g.style': 'Stil', 'g.timing': 'Zeit',
   'pos.bl': 'Unten links', 'pos.br': 'Unten rechts', 'pos.tl': 'Oben links', 'pos.tr': 'Oben rechts',
-  branding: 'Werbung anzeigen (Hinweis + Logo)', brandingPos: 'Position der Werbung',
+  branding: 'Werbung anzeigen (Hinweis + Logo)', brandingPos: 'Position der Werbung', brandingLang: 'Sprache des Werbung-Hinweises', brandingLangAuto: 'Automatisch (Overlay-Sprache)',
   testLeg: 'Game Shot testen', testMatch: 'Match-Sieg testen', demoThrow: 'Demo-Wurf', demoThrowHelp: 'Simuliert einen Dart, damit du die Animationen siehst (nur Vorschau)',
   'p.showFirstTo': 'First to …', 'p.showGame': 'Spielname',
   tokensHelp: 'Platzhalter: {tokens}',
 };
 Object.assign(en, EXTRA_EN);
 Object.assign(de, EXTRA_DE);
+Object.assign(nl, { branding: 'Advertentie tonen (label + logo)', brandingPos: 'Positie van de advertentie', brandingLang: 'Taal van het advertentielabel', brandingLangAuto: 'Automatisch (overlay-taal)' });
 export const LANGS = { en, de, nl };
 export function makeT(lang) {
   const d = LANGS[lang] || en;
