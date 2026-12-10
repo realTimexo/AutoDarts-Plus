@@ -1,3 +1,11 @@
+**1.7.1**
+
+- Fixed: opening a match no longer disturbs the page - the AutoDarts + menu button is never injected or re-checked on a live match page, and leaving AutoDarts + pages only restores elements the extension itself hid (this reset the dartboard layout before)
+- Dart skin never touches large drawings such as the dartboard
+- Overlay: the "advertisement" label is now available in 40+ languages (WERBUNG, ADVERTISEMENT, PUBLICITÉ, PUBLICIDAD, ...); choose automatic or a fixed language in the editor
+- Export / Import in the AutoDarts + hub now includes the Streamer Editor (overlay layout, custom fonts, credit settings)
+- New support card in the hub (what donations pay for, open source, no ads / tracking, PayPal + Gumroad) and a friendlier popup button
+
 **1.7.0**
 
 - OBS page always loads fresh files (no stale cache after an update); the editor warns when OBS runs an older overlay version

@@ -135,9 +135,13 @@ Feel free to fork and make a Pull Request to this plugin project. All input is w
 ⭐️ Show your support
 --------------------
 
-Support the development of AutoDarts + by donating on Gumroad:
+AutoDarts + is built by one developer in his free time and stays **free and open source – no ads, no tracking, no data selling**.
+If it makes your games better, a small donation pays for new features, bug fixes, testing and the hosting of the overlay. Every amount helps – even the price of a coffee. Payments are handled by PayPal / Gumroad, so your payment details never reach the developer.
 
-[![Support on Gumroad](https://img.shields.io/badge/Support%20on-Gumroad-FF5E5B?logo=gumroad&logoColor=white)](https://timexo.gumroad.com/coffee)
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-FFC439?logo=paypal&logoColor=black)](https://www.paypal.com/donate/?hosted_button_id=38GT8LH75W4GU)
+[![Support on Gumroad](https://img.shields.io/badge/Buy%20me%20a%20coffee-Gumroad-FF5E5B?logo=gumroad&logoColor=white)](https://timexo.gumroad.com/coffee)
+
+Thank you to everyone who already supports the project ♥
 
 👏 Credits
 ----------

@@ -4,7 +4,7 @@
 import Peer from 'peerjs';
 import {
   OverlayRenderer, TYPES, TYPE_ORDER, TOKENS, CANVAS_W, CANVAS_H,
-  createObject, newId, defaultConfig, normalizeConfig, demoState, emptyState, isSafeImageSrc, dartCoords, BRAND_POS,
+  createObject, newId, defaultConfig, normalizeConfig, demoState, emptyState, isSafeImageSrc, dartCoords, BRAND_POS, AD_LABELS, AD_LANG_CODES,
   FONTS, FONT_LABELS, MAX_FONTS, MAX_FONT_BYTES, isSafeFontData,
 } from '../../overlay/overlay-core.js';
 import { makeT, LANGS } from './i18n.js';
@@ -437,6 +437,10 @@ function build() {
       h('div', { class: 'row', style: 'margin-bottom:10px' }, h('span', { class: 'help', style: 'margin:0;flex:1' }, t('brandingPos')),
         h('select', { onchange: (e) => { cfg.brandingPos = e.target.value; changed(true); } },
           BRAND_POS.map(k => h('option', { value: k, selected: k === cfg.brandingPos }, t('pos.' + k))))),
+      h('div', { class: 'row', style: 'margin-bottom:10px' }, h('span', { class: 'help', style: 'margin:0;flex:1' }, t('brandingLang')),
+        h('select', { onchange: (e) => { cfg.brandingLang = e.target.value; changed(true); } },
+          [h('option', { value: 'auto', selected: cfg.brandingLang === 'auto' }, t('brandingLangAuto'))].concat(
+            AD_LANG_CODES.map(k => h('option', { value: k, selected: k === cfg.brandingLang }, k.toUpperCase() + ' – ' + AD_LABELS[k]))))),
       h('h3', null, t('fonts')), (ui.fontList = h('div')),
       h('button', { class: 'btn sm', onclick: () => ui.fontFile.click() }, '+ ' + t('addFont')),
       (ui.fontFile = h('input', { type: 'file', accept: '.ttf,.otf,.woff,.woff2', style: 'display:none', onchange: addFontFile })),

@@ -4,13 +4,14 @@
 const q = new URLSearchParams(location.search);
 // always load the newest module: the stamp changes on every page load, so OBS can never serve an old cached copy
 const stamp = window.__adoStamp || Date.now();
-const { OverlayRenderer, normalizeConfig, defaultConfig, demoState, OVERLAY_BUILD } =
+const { OverlayRenderer, normalizeConfig, defaultConfig, demoState, OVERLAY_BUILD, adLangFor } =
   await import('./overlay-core.js?t=' + stamp);
 const room = (q.get('r') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
 const stage = document.getElementById('stage');
 const statusEl = document.getElementById('status');
 const showStatus = q.get('status') === '1';
-const lang = ['de', 'en', 'nl'].includes(q.get('lang')) ? q.get('lang') : 'en';
+// any language that has an ad label is accepted; without ?lang= the browser language is used
+const lang = adLangFor(q.get('lang')) || adLangFor(navigator.language) || 'en';
 const rend = new OverlayRenderer(stage, { lang });
 rend.setConfig(defaultConfig());
 
