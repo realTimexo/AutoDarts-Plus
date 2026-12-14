@@ -1,31 +1,111 @@
-# Publishes the OBS overlay page (overlay/) to GitHub Pages:
-#   https://<user>.github.io/<repo>/overlay/?r=<code>
-# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+
 name: Deploy overlay page
+
 on:
   push:
     branches: [main]
-    paths: ['overlay/**', '.github/workflows/pages.yml']
+    paths:
+      - 'overlay/**'
+      - '.github/workflows/pages.yml'
+
+  schedule:
+    - cron: '17 6 * * *'
+
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - run: mkdir -p _site/overlay && cp -r overlay/* _site/overlay/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Prepare Website
+        run: |
+          mkdir -p _site/overlay
+          cp -r overlay/* _site/overlay/
+
+      - name: Get Published Opera Version
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from html.parser import HTMLParser
+          from urllib.request import Request, urlopen
+
+          URL = "https://addons.opera.com/en/extensions/details/autodarts/"
+
+          class Parser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.text = []
+
+              def handle_data(self, data):
+                  value = data.strip()
+                  if value:
+                      self.text.append(value)
+
+          version = "unavailable"
+
+          try:
+              request = Request(
+                  URL,
+                  headers={"User-Agent": "Mozilla/5.0"}
+              )
+
+              with urlopen(request, timeout=30) as response:
+                  html = response.read().decode(
+                      "utf-8", errors="replace"
+                  )
+
+              parser = Parser()
+              parser.feed(html)
+
+              for index, value in enumerate(parser.text):
+                  if value.lower() == "version":
+                      for candidate in parser.text[index + 1:index + 5]:
+                          if re.fullmatch(
+                              r"\d+(?:\.\d+){0,3}",
+                              candidate
+                          ):
+                              version = candidate
+                              break
+                      break
+
+              if version == "unavailable":
+                  print("Warning: Opera version not found.")
+
+          except Exception as error:
+              print(f"Warning: Could not fetch Opera version: {error}")
+
+          with open("_site/opera-version.json", "w") as file:
+              json.dump({"version": version}, file, indent=2)
+
+          print(f"Opera published version: {version}")
+          PY
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - id: deployment
+
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
