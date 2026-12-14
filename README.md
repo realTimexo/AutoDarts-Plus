@@ -6,7 +6,8 @@ Autodarts +
 ===========
 
 ![](https://img.shields.io/github/actions/workflow/status/realTimexo/AutoDarts-Plus/build.yml) ![](https://img.shields.io/github/v/release/realTimexo/AutoDarts-Plus)  
-![](https://img.shields.io/amo/v/autodarts-plus?logo=firefox&label=Firefox) ![](https://img.shields.io/badge/dynamic/json?url=https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/emckdnomcmmjiimehoiakppgmmcfagdn&query=$.version&label=Edge&logo=microsoftedge)  
+![](https://img.shields.io/amo/v/autodarts-plus?logo=firefox&label=Firefox) ![](https://img.shields.io/badge/dynamic/json?url=https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/emckdnomcmmjiimehoiakppgmmcfagdn&query=$.version&label=Edge&logo=microsoftedge) ![](https://img.shields.io/badge/Opera-Available-FF1B2D?logo=opera&logoColor=white)
+
 ![](https://img.shields.io/amo/users/autodarts-plus?logo=firefox&label=Firefox%20Users) ![](https://img.shields.io/badge/Edge%20Users-169-blue?logo=microsoftedge)
 
 [![](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Gumroad-FF5E5B?logo=gumroad&logoColor=white)](https://timexo.gumroad.com/coffee)
@@ -27,9 +28,9 @@ AutoDarts + is a browser extension that enhances your experience on [autodarts.c
 
 ### 🌐 Browser Extensions
 
-*   [Microsoft Add-ons](https://microsoftedge.microsoft.com/addons/detail/customize-darts-for-autod/emckdnomcmmjiimehoiakppgmmcfagdn)
+*   [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/customize-darts-for-autod/emckdnomcmmjiimehoiakppgmmcfagdn)
 *   [Firefox Add-ons](https://addons.mozilla.org/de/firefox/addon/autodarts-plus)
-*   **Opera — Coming Soon**
+*   [Opera Add-ons](https://addons.opera.com/en/extensions/details/autodarts/)
 
 📑 Table of Contents
 ====================
