@@ -6,6 +6,8 @@ Autodarts +
 ===========
 
 ![](https://img.shields.io/github/actions/workflow/status/realTimexo/AutoDarts-Plus/build.yml) ![](https://img.shields.io/github/v/release/realTimexo/AutoDarts-Plus)  
+[![Opera Version](https://img.shields.io/badge/Opera-v1.7.0-FF1B2D?logo=opera&logoColor=white)](https://addons.opera.com/en/extensions/details/autodarts/)
+
 ![](https://img.shields.io/amo/v/autodarts-plus?logo=firefox&label=Firefox) ![](https://img.shields.io/badge/dynamic/json?url=https://microsoftedge.microsoft.com/addons/getproductdetailsbycrxid/emckdnomcmmjiimehoiakppgmmcfagdn&query=$.version&label=Edge&logo=microsoftedge) ![](https://img.shields.io/badge/Opera-Available-FF1B2D?logo=opera&logoColor=white)
 
 ![](https://img.shields.io/amo/users/autodarts-plus?logo=firefox&label=Firefox%20Users) ![](https://img.shields.io/badge/Edge%20Users-169-blue?logo=microsoftedge)
